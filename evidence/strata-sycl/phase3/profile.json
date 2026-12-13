@@ -1,0 +1,72 @@
+{
+  "sha": "4041844c035ec2d680d160bd147fbfa5632f5185614fa4617f644a063c6b7f64",
+  "routes": 614400,
+  "observed": 9833,
+  "filled": 407,
+  "budgets": {
+    "2300": {
+      "slots": 3707,
+      "bytes": 7102021632,
+      "train": 0.7588004557291667,
+      "leave_one_out": 0.6039225260416666,
+      "min_layer": 75,
+      "max_layer": 113
+    },
+    "2600": {
+      "slots": 4189,
+      "bytes": 8029298688,
+      "train": 0.8040462239583334,
+      "leave_one_out": 0.6608235677083333,
+      "min_layer": 85,
+      "max_layer": 135
+    },
+    "2782": {
+      "slots": 4476,
+      "bytes": 8591007744,
+      "train": 0.8279508463541667,
+      "leave_one_out": 0.6909130859375,
+      "min_layer": 92,
+      "max_layer": 145
+    },
+    "2900": {
+      "slots": 4662,
+      "bytes": 8955011072,
+      "train": 0.8423763020833334,
+      "leave_one_out": 0.7096842447916667,
+      "min_layer": 98,
+      "max_layer": 149
+    },
+    "3000": {
+      "slots": 4820,
+      "bytes": 9264062464,
+      "train": 0.8539599609375,
+      "leave_one_out": 0.7245621744791667,
+      "min_layer": 101,
+      "max_layer": 152
+    },
+    "3100": {
+      "slots": 4979,
+      "bytes": 9572245504,
+      "train": 0.86501953125,
+      "leave_one_out": 0.7388948567708333,
+      "min_layer": 107,
+      "max_layer": 156
+    },
+    "3200": {
+      "slots": 5141,
+      "bytes": 9880969216,
+      "train": 0.8757421875,
+      "leave_one_out": 0.7536848958333333,
+      "min_layer": 109,
+      "max_layer": 168
+    },
+    "3330": {
+      "slots": 5349,
+      "bytes": 10283188224,
+      "train": 0.888662109375,
+      "leave_one_out": 0.7727587890625,
+      "min_layer": 113,
+      "max_layer": 177
+    }
+  }
+}

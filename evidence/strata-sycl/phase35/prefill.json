@@ -1,0 +1,154 @@
+[
+ {
+  "name": "pfRef4096",
+  "mode": "eager",
+  "n": 112,
+  "cases": [
+   "doc",
+   "doc4"
+  ],
+  "more": true,
+  "ctx": 8192,
+  "cache": 2000,
+  "slots": 3225,
+  "flags": [
+   "--no-prefill-borrow"
+  ],
+  "reserve": 1536,
+  "pf": 4096,
+  "ref": "../phase35/runs/pfRef4096"
+ },
+ {
+  "name": "pfM4096",
+  "mode": "mtp1",
+  "n": 112,
+  "cases": [
+   "doc",
+   "doc4"
+  ],
+  "more": true,
+  "ctx": 8192,
+  "cache": 2000,
+  "slots": 3225,
+  "flags": [
+   "--no-prefill-borrow"
+  ],
+  "reserve": 1536,
+  "pf": 4096,
+  "ref": "../phase35/runs/pfRef4096"
+ },
+ {
+  "name": "pfRef512",
+  "mode": "eager",
+  "n": 112,
+  "cases": [
+   "doc",
+   "doc4"
+  ],
+  "more": true,
+  "ctx": 8192,
+  "cache": 2000,
+  "slots": 3225,
+  "flags": [
+   "--no-prefill-borrow"
+  ],
+  "reserve": 1536,
+  "pf": 512,
+  "ref": "../phase35/runs/pfRef512"
+ },
+ {
+  "name": "pfM512",
+  "mode": "mtp1",
+  "n": 112,
+  "cases": [
+   "doc",
+   "doc4"
+  ],
+  "more": true,
+  "ctx": 8192,
+  "cache": 2000,
+  "slots": 3225,
+  "flags": [
+   "--no-prefill-borrow"
+  ],
+  "reserve": 1536,
+  "pf": 512,
+  "ref": "../phase35/runs/pfRef512"
+ },
+ {
+  "name": "pfRef2048",
+  "mode": "eager",
+  "n": 112,
+  "cases": [
+   "doc",
+   "doc4"
+  ],
+  "more": true,
+  "ctx": 8192,
+  "cache": 2000,
+  "slots": 3225,
+  "flags": [
+   "--no-prefill-borrow"
+  ],
+  "reserve": 1536,
+  "pf": 2048,
+  "ref": "../phase35/runs/pfRef2048"
+ },
+ {
+  "name": "pfM2048",
+  "mode": "mtp1",
+  "n": 112,
+  "cases": [
+   "doc",
+   "doc4"
+  ],
+  "more": true,
+  "ctx": 8192,
+  "cache": 2000,
+  "slots": 3225,
+  "flags": [
+   "--no-prefill-borrow"
+  ],
+  "reserve": 1536,
+  "pf": 2048,
+  "ref": "../phase35/runs/pfRef2048"
+ },
+ {
+  "name": "pfRef1024",
+  "mode": "eager",
+  "n": 112,
+  "cases": [
+   "doc",
+   "doc4"
+  ],
+  "more": true,
+  "ctx": 8192,
+  "cache": 2000,
+  "slots": 3225,
+  "flags": [
+   "--no-prefill-borrow"
+  ],
+  "reserve": 1536,
+  "pf": 1024,
+  "ref": "../phase35/runs/pfRef1024"
+ },
+ {
+  "name": "pfM1024",
+  "mode": "mtp1",
+  "n": 112,
+  "cases": [
+   "doc",
+   "doc4"
+  ],
+  "more": true,
+  "ctx": 8192,
+  "cache": 2000,
+  "slots": 3225,
+  "flags": [
+   "--no-prefill-borrow"
+  ],
+  "reserve": 1536,
+  "pf": 1024,
+  "ref": "../phase35/runs/pfRef1024"
+ }
+]

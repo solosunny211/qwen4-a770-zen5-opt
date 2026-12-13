@@ -1,0 +1,11 @@
+{
+  "file_format_version": "1.2.0",
+  "layer": {
+    "name": "VK_LAYER_LOCAL_xmx_evidence",
+    "type": "GLOBAL",
+    "library_path": ".\\xmx_evidence.dll",
+    "api_version": "1.4.0",
+    "implementation_version": "1",
+    "description": "Capture SIMD8 cooperative matrix pipelines in a dedicated ggml diagnostic run"
+  }
+}

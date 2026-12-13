@@ -1,0 +1,166 @@
+--- a/engine/sycl/src/core/verify.cpp
++++ b/engine/sycl/src/core/verify.cpp
+@@ -1,3 +1,4 @@
++extern "C" void report36(int,int,int,long long=0,void* =nullptr,void* =nullptr);
+ #include "b60_layout_state.hpp"
+ #include "b60_mtp_q8_cache.hpp"
+ // src/core/verify.cpp - see include/strata/core/verify.hpp.
+@@ -2216,13 +2217,29 @@
+         ~PlainPayload() { strata::kernels::doorbell_plain_payload(false); }
+     } plain_payload;
+     namespace sx = sycl::ext::oneapi::experimental;
++    if(T==2) {
++        auto ctx36=sycl::get_native<sycl::backend::ext_oneapi_level_zero>(cs_->get_context());
++        auto dev36=sycl::get_native<sycl::backend::ext_oneapi_level_zero>(cs_->get_device());
++        report36(1,T,0,0,(void*)ctx36,(void*)dev36);
++    }
++    auto edge36=[&](int side){
++        if(T==2 && std::getenv("P36_MARK")) {
++           static unsigned long long *tags36=nullptr;
++           if(!tags36)tags36=sycl::malloc_host<unsigned long long>(128,*cs_);
++           report36(9,T,0,0,tags36);
++           strata::kernels::gpu_stamp(tags36,(int)seg_[T].size()*2+side,cs_);
++        }
++    };
+     auto close_segment = [&]() -> bool {
++        edge36(1);
+         dpct::experimental::command_graph_ptr gph = nullptr;
+         try { dpct::experimental::end_recording(cs_, &gph); }
+         catch (...) { delete gph; throw; }
+         std::unique_ptr<sx::command_graph<sx::graph_state::modifiable>> graph(gph);
+         if (gph == nullptr) { err = "verify: segment capture produced no graph"; return false; }
++        if(T==2)report36(2,T,(int)seg_[T].size());
+         auto exec = std::make_unique<sx::command_graph<sx::graph_state::executable>>(graph->finalize());
++        if(T==2)report36(3,T,(int)seg_[T].size());
+         seg_[T].push_back(exec.get());
+         exec.release();
+         return true;
+@@ -2232,9 +2249,11 @@
+         seg_at_[T].push_back({l, grp});
+         seg_kind_[T].push_back(kind);
+         dpct::experimental::begin_recording(cs_);
++        edge36(0);
+         return true;
+     };
+     dpct::experimental::begin_recording(cs_);
++    edge36(0);
+     step_hook_ = [&](int64_t l, int grp) { return boundary(l, grp, 1); };
+     static const bool split_on = [] { const char* e = std::getenv("STRATA_VERIFY_SPLIT"); return !(e && e[0] == '0'); }();
+     if (split_on) step_hook2_ = [&](int64_t l, int grp) { return boundary(l, grp, 0); };
+@@ -2781,6 +2800,7 @@
+     // queue boundaries between them (no mid-kernel host signalling); the all-resident graph gets its one flag (the PLE
+     // rows are in place) before launch.
+     const bool stepped_run = g_stepped && !ar_on() && !verify_eager_on() && !seg_[T].empty();
++    if(stepped_run)report36(4,T,0,pos0);
+     const bool stepped_ar = g_stepped && ar_on() && !(g_test_stall > 0 && windows + 1 == g_test_stall);
+     static const bool no_host = [] { const char* v = std::getenv("STRATA_VERIFY_NO_HOST"); return v && *v && std::strcmp(v, "0") != 0; }();
+     // The no-host device plan skips the per-layer loop. Publish PLE before launch in this case too.
+@@ -2810,6 +2830,7 @@
+         auto serve = [&](int64_t l, int grp, size_t nxt) -> bool {
+             const Clock::time_point a = Clock::now();
+             cs_->wait();
++            report36(6,T,(int)nxt-1,pos0);
+             const Clock::time_point b = Clock::now();
+             const uint32_t want = (uint32_t) ((l - lb_) * Gs + grp + 1);
+             if (*(volatile uint32_t*) h_seq_ < want) {
+@@ -2891,6 +2912,7 @@
+         try {
+             for (size_t i = 0; i < seg_[T].size() && le == 0; ++i) {
+                 const bool has_entry = i < seg_at_[T].size();
++                report36(5,T,(int)i,pos0);
+                 if (!submitted[i]) cs_->ext_oneapi_graph(*seg_[T][i]);   // (a split segment: its serve submitted it)
+                 if (has_entry && seg_kind_[T][i] == 1 && !serve(seg_at_[T][i].first, seg_at_[T][i].second, i + 1)) {
+                     if (err.empty()) err = "verify: stepped serve failed";
+@@ -3071,6 +3093,7 @@
+     trace_ev("SYNC", -1, -1, 0);
+     std::string wait_err;
+     const dpct::err0 se = queue_wait_diag(cs_, device_, "window sync", &wait_err);
++    if (stepped_run) {report36(6,T,40,pos0);report36(7,T,0,pos0);}
+     trace_ev("SYNCED", -1, -1, (int64_t) se);
+     const Clock::time_point t_done = Clock::now();
+     if (std::getenv("STRATA_VERIFY_DEBUG") != nullptr) {
+--- a/engine/sycl/src/core/expert_source.cpp
++++ b/engine/sycl/src/core/expert_source.cpp
+@@ -1,3 +1,4 @@
++extern "C" void report36(int,int,int,long long=0,void* =nullptr,void* =nullptr);
+ // src/core/expert_source.cpp - the adapter.  See the header for the three clauses of the contract.
+ #define DPCT_PROFILING_ENABLED
+ #include <sycl/sycl.hpp>
+@@ -2381,6 +2382,9 @@
+     return resident_blob(index);   // through the rotation's ownership table when STRATA_EXCHANGE_ROTATE is on
+ }
+ 
++static thread_local int files36=-1;
++static thread_local long long bytes36=0;
++static thread_local std::pair<const uint8_t*,size_t> pages36[64];
+ const uint8_t* FileExpertSource::blob(int64_t layer, int64_t expert) {
+     if (base_ == nullptr || layer < 0 || expert < 0 || layer >= n_layers_ || expert >= n_expert_) return nullptr;
+     const size_t index = (size_t) layer * (size_t) n_expert_ + (size_t) expert;
+@@ -2405,6 +2409,10 @@
+                 file_read_bytes_.fetch_add(layer_blob_bytes_[(size_t) layer], std::memory_order_relaxed);
+         }
+         if (complement_ready_ && result != nullptr) file_reads_.fetch_add(1, std::memory_order_relaxed);
++        if(files36>=0 && files36<64 && result) {
++            pages36[files36++]={result,(size_t)layer_blob_bytes_[(size_t) layer]};
++            bytes36+=layer_blob_bytes_[(size_t) layer];
++        }
+     }
+     if (result != nullptr) ++reads_;
+     return result;
+@@ -2758,6 +2766,7 @@
+                 act_quant_q8_1(x_f + (size_t) t * H, H, d.act_multi[(size_t) t]);
+         }
+     }
++    files36=0;bytes36=0;
+     const auto c2 = std::chrono::steady_clock::now();
+     if (any_cpu) {   // CS-T: the experts the CPU computes, fetched together (the GGUF in place reads them on several threads)
+         static thread_local std::vector<int64_t> miss;
+@@ -2823,6 +2832,19 @@
+         if (wf.status == WindowStatus::NoBlob) ++d.missing;
+         return;
+     }
++    int nf36=files36;files36=-1;
++    int hit36=0,dist36=0;
++    for(int i=0;i<n_tok*k;i++)if(kind[i]==0) {
++        ++hit36;
++        bool seen=false;
++        for(int j=0;j<i;j++)if(kind[j]==0 && ids[i]==ids[j])seen=true;
++        if(!seen)++dist36;
++    }
++    long long data36[14]={njobs,nf36,bytes36,hit36,dist36};
++    const auto pre36=std::chrono::steady_clock::now();
++    static const bool touch36=std::getenv("P36_TOUCH")!=nullptr;
++    static const bool replay36=std::getenv("P36_CPU")!=nullptr;
++    if(touch36 && nf36>0)report36(11,(int)n_tok,(int)d.layers,nf36,pages36,data36);
+     const auto c3 = std::chrono::steady_clock::now();
+     pt("run", njobs);
+     if (njobs > 0) {
+@@ -2855,6 +2877,28 @@
+         }
+     }
+     const auto c4 = std::chrono::steady_clock::now();
++    auto us36=[](auto a,auto b){return std::chrono::duration_cast<std::chrono::nanoseconds>(b-a).count();};
++    data36[5]=us36(c2,pre36);
++    data36[6]=us36(c3,c4);
++    if(replay36 && native && njobs){
++        // Same CPU pool and jobs, identical input pointers, scratch outputs for diagnostic repeats.
++        static thread_local float tmp36[64*4096];
++        ExpertJobMulti test36[64];
++        int rows36=0;
++        for(int i=0;i<njobs;i++){
++            test36[i]=d.jobs_multi[i];
++            for(int j=0;j<test36[i].nt;j++)test36[i].out[j]=tmp36+4096*(rows36++);
++        }
++        auto a36=std::chrono::steady_clock::now();
++        for(int x=0;x<2;x++){
++            d.pool->run_split_multi_native(lay.fmt[(size_t) d.layers],test36,njobs);
++            auto b36=std::chrono::steady_clock::now();
++            data36[7+x]=us36(a36,b36);a36=b36;
++        }
++        for(int i=0;i<njobs;i++)for(int j=0;j<test36[i].nt;j++)
++            if(std::memcmp(d.jobs_multi[i].out[j],test36[i].out[j],(size_t)H*sizeof(float)))++data36[9];
++    }
++    report36(10,(int)n_tok,(int)d.layers,nf36,data36);
+     pt("ran");
+     auto ms = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
+     d.ms_plan += ms(c0, c1);

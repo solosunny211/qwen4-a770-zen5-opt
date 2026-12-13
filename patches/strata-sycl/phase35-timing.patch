@@ -1,0 +1,129 @@
+--- a/engine/sycl/src/core/verify.cpp
++++ b/engine/sycl/src/core/verify.cpp
+@@ -2204,6 +2204,17 @@
+     }
+ }
+ 
++// Local diagnostic only: one card, no split segments. Never change the arithmetic or flags.
++namespace {
++using P35n=unsigned long long;
++P35n diag_now() {return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();}
++const bool d35gpu=std::getenv("STRATA35_GRAPH_PROF")!=nullptr;
++const bool d35mark=std::getenv("STRATA35_MARK")!=nullptr;
++const bool d35event=std::getenv("STRATA35_EVENT")!=nullptr;
++const bool d35log=std::getenv("STRATA35_FILE")!=nullptr;
++P35n *d35buf=nullptr;
++struct Stamp35 { P35n a=0,b=0,c=0,d=0; };
++}
+ bool Verifier::capture_segments(int T, std::string& err) try {
+     if (!seg_[T].empty()) return true;
+     // every segment's payload is read after the segment drained: its publishes store plainly (elementwise.dp.cpp)
+@@ -2212,13 +2223,22 @@
+         ~PlainPayload() { strata::kernels::doorbell_plain_payload(false); }
+     } plain_payload;
+     namespace sx = sycl::ext::oneapi::experimental;
++    if (d35mark && !d35buf) {
++        d35buf=sycl::malloc_host<P35n>(256,*cs_);
++        if(!d35buf)throw std::runtime_error("diagnostic host buffer");
++    }
++    auto tag35=[&](int end){
++        if(d35mark) strata::kernels::gpu_stamp(d35buf,int(seg_[T].size())*2+end,cs_);
++    };
+     auto close_segment = [&]() -> bool {
++        tag35(1);
+         dpct::experimental::command_graph_ptr gph = nullptr;
+         try { dpct::experimental::end_recording(cs_, &gph); }
+         catch (...) { delete gph; throw; }
+         std::unique_ptr<sx::command_graph<sx::graph_state::modifiable>> graph(gph);
+         if (gph == nullptr) { err = "verify: segment capture produced no graph"; return false; }
+-        auto exec = std::make_unique<sx::command_graph<sx::graph_state::executable>>(graph->finalize());
++        auto exec = std::make_unique<sx::command_graph<sx::graph_state::executable>>(
++            d35gpu ? graph->finalize({sx::property::graph::enable_profiling{}}) : graph->finalize());
+         seg_[T].push_back(exec.get());
+         exec.release();
+         return true;
+@@ -2228,9 +2248,11 @@
+         seg_at_[T].push_back({l, grp});
+         seg_kind_[T].push_back(kind);
+         dpct::experimental::begin_recording(cs_);
++        tag35(0);
+         return true;
+     };
+     dpct::experimental::begin_recording(cs_);
++    tag35(0);
+     step_hook_ = [&](int64_t l, int grp) { return boundary(l, grp, 1); };
+     static const bool split_on = [] { const char* e = std::getenv("STRATA_VERIFY_SPLIT"); return !(e && e[0] == '0'); }();
+     if (split_on) step_hook2_ = [&](int64_t l, int grp) { return boundary(l, grp, 0); };
+@@ -2795,7 +2817,12 @@
+         }
+     }
+     dpct::err0 le = 0;
++    Stamp35 logs35[96]{};
++    std::vector<sycl::event> evs35;
++    int idx35=0;
+     if (stepped_run) {
++        if(seg_[T].size()!=41) {err="phase35 requires 41 segments";return false;}
++        if(d35gpu || d35event) evs35.reserve(41);
+         if (remote_opt_) { err = "verify: STRATA_VERIFY_STEPPED does not serve --remote-expert-opt"; return false; }
+         const int Gs = groups_[T] > 0 ? groups_[T] : 1;
+         double st_wait = 0, st_pool = 0;
+@@ -2805,7 +2832,10 @@
+         // raise flags B and M before the following segment is submitted
+         auto serve = [&](int64_t l, int grp, size_t nxt) -> bool {
+             const Clock::time_point a = Clock::now();
+-            cs_->wait();
++            if(d35log)logs35[idx35].c=diag_now();
++            if(d35event)evs35.back().wait();
++            else cs_->wait();
++            if(d35log)logs35[idx35].d=diag_now();
+             const Clock::time_point b = Clock::now();
+             const uint32_t want = (uint32_t) ((l - lb_) * Gs + grp + 1);
+             if (*(volatile uint32_t*) h_seq_ < want) {
+@@ -2881,7 +2911,13 @@
+         try {
+             for (size_t i = 0; i < seg_[T].size() && le == 0; ++i) {
+                 const bool has_entry = i < seg_at_[T].size();
+-                if (!submitted[i]) cs_->ext_oneapi_graph(*seg_[T][i]);   // (a split segment: its serve submitted it)
++                idx35=(int)i;
++                if(d35log)logs35[i].a=diag_now();
++                if (!submitted[i]){
++                    if(d35gpu||d35event)evs35.push_back(cs_->ext_oneapi_graph(*seg_[T][i]));
++                    else cs_->ext_oneapi_graph(*seg_[T][i]);
++                }
++                if(d35log)logs35[i].b=diag_now();   // (a split segment: its serve submitted it)
+                 if (has_entry && seg_kind_[T][i] == 1 && !serve(seg_at_[T][i].first, seg_at_[T][i].second, i + 1)) {
+                     if (err.empty()) err = "verify: stepped serve failed";
+                     le = 1;
+@@ -3060,7 +3096,32 @@
+     // spin kernel outlives the process.  The wait itself stays a blocking sync (a polling wait cost decode upstream).
+     trace_ev("SYNC", -1, -1, 0);
+     std::string wait_err;
++    if(d35log)logs35[idx35].c=diag_now();
+     const dpct::err0 se = queue_wait_diag(cs_, device_, "window sync", &wait_err);
++    if(d35log && stepped_run && se==0){
++        logs35[idx35].d=diag_now();
++        static std::FILE *fd=nullptr;
++        static long long seq35=0;
++        if(!fd){
++            fd=std::fopen(std::getenv("STRATA35_FILE"),"wb");
++            if(!fd)throw std::runtime_error("open timeline");
++            std::fprintf(fd,"seq,pos,T,i,host_before,host_after,wait_before,wait_after,mark_a,mark_b,graph_submit,graph_start,graph_end\n");
++            std::fprintf(stderr,"p35 diag: graph=%d mark=%d event=%d queue_profiling=%d\n",d35gpu,d35mark,d35event,cs_->has_property<sycl::property::queue::enable_profiling>());
++        }
++        ++seq35;
++        for(int j=0;j<=idx35;++j){
++            auto &r=logs35[j]; P35n gs=0,ga=0,gb=0;
++            if(d35gpu){
++                auto &ev=evs35[j];
++                ga=ev.get_profiling_info<sycl::info::event_profiling::command_start>();
++                gb=ev.get_profiling_info<sycl::info::event_profiling::command_end>();
++                gs=ev.get_profiling_info<sycl::info::event_profiling::command_submit>();
++            }
++            std::fprintf(fd,"%lld,%lld,%d,%d,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu\n",seq35,(long long)pos0,T,j,r.a,r.b,r.c,r.d,
++                          d35mark?d35buf[j*2]:0ull,d35mark?d35buf[j*2+1]:0ull,gs,ga,gb);
++        }
++        std::fflush(fd);
++    }
+     trace_ev("SYNCED", -1, -1, (int64_t) se);
+     const Clock::time_point t_done = Clock::now();
+     if (std::getenv("STRATA_VERIFY_DEBUG") != nullptr) {

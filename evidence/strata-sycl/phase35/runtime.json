@@ -1,0 +1,133 @@
+[
+ {
+  "name": "v2a",
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "n": 192,
+  "env": {},
+  "allow_failure": false
+ },
+ {
+  "name": "stamps",
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "n": 192,
+  "env": {
+   "STRATA_VERIFY_PROFILE": "1",
+   "STRATA_VERIFY_PROFILE_EVERY": "32"
+  },
+  "allow_failure": true
+ },
+ {
+  "name": "v2b",
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "n": 192,
+  "env": {},
+  "allow_failure": false
+ },
+ {
+  "name": "legacy",
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "n": 192,
+  "env": {
+   "SYCL_UR_USE_LEVEL_ZERO_V2": "0",
+   "UR_LOADER_USE_LEVEL_ZERO_V2": "0"
+  },
+  "allow_failure": true
+ },
+ {
+  "name": "v2c",
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "n": 192,
+  "env": {},
+  "allow_failure": false
+ },
+ {
+  "name": "imm1",
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "n": 192,
+  "env": {
+   "SYCL_UR_USE_LEVEL_ZERO_V2": "0",
+   "UR_LOADER_USE_LEVEL_ZERO_V2": "0",
+   "SYCL_PI_LEVEL_ZERO_USE_IMMEDIATE_COMMANDLISTS": "1",
+   "UR_L0_USE_IMMEDIATE_COMMANDLISTS": "1"
+  },
+  "allow_failure": true
+ },
+ {
+  "name": "v2d",
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "n": 192,
+  "env": {},
+  "allow_failure": false
+ },
+ {
+  "name": "imm0",
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "n": 192,
+  "env": {
+   "SYCL_UR_USE_LEVEL_ZERO_V2": "0",
+   "UR_LOADER_USE_LEVEL_ZERO_V2": "0",
+   "SYCL_PI_LEVEL_ZERO_USE_IMMEDIATE_COMMANDLISTS": "0",
+   "UR_L0_USE_IMMEDIATE_COMMANDLISTS": "0"
+  },
+  "allow_failure": true
+ },
+ {
+  "name": "v2e",
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "n": 192,
+  "env": {},
+  "allow_failure": false
+ },
+ {
+  "name": "imm2",
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "n": 192,
+  "env": {
+   "SYCL_UR_USE_LEVEL_ZERO_V2": "0",
+   "UR_LOADER_USE_LEVEL_ZERO_V2": "0",
+   "SYCL_PI_LEVEL_ZERO_USE_IMMEDIATE_COMMANDLISTS": "2",
+   "UR_L0_USE_IMMEDIATE_COMMANDLISTS": "2"
+  },
+  "allow_failure": true
+ },
+ {
+  "name": "v2f",
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "n": 192,
+  "env": {},
+  "allow_failure": false
+ }
+]

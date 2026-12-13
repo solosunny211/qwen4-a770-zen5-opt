@@ -1,0 +1,190 @@
+{
+  "complete": 50,
+  "stepped": 46,
+  "ref": 4,
+  "passed": 42,
+  "good_ids": 18044,
+  "ref_ids": 896,
+  "broken": {
+    "fuseA": "code@6 zh@10",
+    "qfuse": "code@6 zh@10",
+    "fuseStock": "code@6 zh@10",
+    "qfuseStock": "code@6 zh@10"
+  },
+  "topA": {
+    "N": 617,
+    "TPW": 1.7828,
+    "wall": 49.0041,
+    "wait": 32.4398,
+    "host": 8.2743,
+    "cpu": 7.7542,
+    "draft": 4.1614,
+    "other_verify": 3.999
+  },
+  "v2": {
+    "n": 2304,
+    "tps": 33.9118,
+    "med": 33.933,
+    "wait": 31.70158,
+    "host": 12.42895,
+    "cpu": 11.8672,
+    "wall": 52.42445,
+    "TPW": 1.7778
+  },
+  "host": {
+    "n": 1152,
+    "tps": 34.8197,
+    "med": 35.0167,
+    "wait": 31.25127,
+    "host": 11.6543,
+    "cpu": 11.10043,
+    "wall": 51.05373,
+    "TPW": 1.7778
+  },
+  "mark": {
+    "windows": 214,
+    "rejected": 2,
+    "call": 1.90026,
+    "wait": 31.56052,
+    "span": 33.4638,
+    "start": 3.73993,
+    "inside": 29.28446,
+    "end": 0.43941,
+    "overlap": 29.28172,
+    "outside": 2.2788
+  },
+  "eventMark": {
+    "windows": 216,
+    "rejected": 0,
+    "call": 1.8738,
+    "wait": 32.8404,
+    "span": 34.71735,
+    "start": 3.6879,
+    "inside": 29.1486,
+    "end": 1.88084,
+    "overlap": 29.14582,
+    "outside": 3.69457
+  },
+  "prefill": {
+    "doc1024": [
+      112,
+      null
+    ],
+    "doc2048": [
+      112,
+      null
+    ],
+    "doc4096": [
+      112,
+      null
+    ],
+    "doc41024": [
+      112,
+      null
+    ],
+    "doc42048": [
+      112,
+      null
+    ],
+    "doc44096": [
+      112,
+      null
+    ]
+  },
+  "resources": {
+    "gpu_max_mib": 15546.34,
+    "shared_max_mib": 596.07,
+    "proc_gpu_max": 13862.95,
+    "proc_shared_max": 129.97,
+    "proc_ws_peak": 11253.89,
+    "proc_private_peak": 17854.45,
+    "min_avail": 9634.78,
+    "min_commit_left": 3178.42,
+    "max_shared_movement": 4.44
+  },
+  "shortmem": {
+    "gpu_max_mib": 15546.34,
+    "shared_max_mib": 596.07,
+    "proc_gpu_max": 13862.95,
+    "proc_shared_max": 79.76,
+    "proc_ws_peak": 9543.93,
+    "proc_private_peak": 17854.45,
+    "min_avail": 10156.02,
+    "min_commit_left": 3178.42,
+    "max_shared_movement": 4.44
+  },
+  "pfmem": {
+    "gpu_max_mib": 13181.51,
+    "shared_max_mib": 573.87,
+    "proc_gpu_max": 11598.75,
+    "proc_shared_max": 129.97,
+    "proc_ws_peak": 11253.89,
+    "proc_private_peak": 15632.28,
+    "min_avail": 9634.78,
+    "min_commit_left": 7092.65,
+    "max_shared_movement": 0.25
+  },
+  "rejected": [
+    {
+      "run": "qfusePlain",
+      "tokens": 128,
+      "same": 6,
+      "diff": "code@4 zh@3",
+      "reason": "zh-thinking"
+    },
+    {
+      "run": "trimFullA",
+      "tokens": 0,
+      "same": 0,
+      "diff": "",
+      "reason": "startup-layout"
+    }
+  ],
+  "variants": [
+    "controlA",
+    "foldA",
+    "trimA",
+    "bothA",
+    "controlB",
+    "fuseA",
+    "rpw2",
+    "rpw2G",
+    "controlC"
+  ],
+  "confirm": [
+    "foldB",
+    "controlFullA",
+    "qfuseStock"
+  ],
+  "full": [
+    "ctl1",
+    "trim1",
+    "trim2",
+    "ctl2",
+    "qfuseStock"
+  ],
+  "negativeControls": [
+    "plainOff",
+    "mtpOff"
+  ],
+  "control_full": {
+    "n": 2200,
+    "tps": 30.383,
+    "med": 30.5015,
+    "wait": 32.06565,
+    "host": 18.2761,
+    "cpu": 17.7425,
+    "wall": 58.67685,
+    "TPW": 1.7828
+  },
+  "trim_full": {
+    "n": 2200,
+    "tps": 32.9193,
+    "med": 32.9886,
+    "wait": 31.2347,
+    "host": 14.58555,
+    "cpu": 14.09575,
+    "wall": 54.15765,
+    "TPW": 1.7828
+  }
+}

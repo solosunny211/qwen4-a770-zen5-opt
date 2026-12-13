@@ -1,0 +1,25 @@
+# Binaries, models, build outputs, and local runtime state
+*.gguf
+*.bin.tmp
+*.strp
+*.exe
+*.dll
+*.lib
+*.obj
+*.exp
+*.pdb
+*.log
+*.slot
+*.zip
+flat/
+models/
+slots/
+runtime-*/
+build-*/
+llama.cpp-build-*/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+config.json
+mcp-servers.json

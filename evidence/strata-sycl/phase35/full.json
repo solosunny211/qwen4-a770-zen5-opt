@@ -1,0 +1,100 @@
+[
+ {
+  "name": "ctl1",
+  "env": {},
+  "exe": "../phase35/variant35.exe",
+  "n": 220,
+  "cases": [
+   "code",
+   "zh",
+   "en",
+   "logic",
+   "doc"
+  ],
+  "allow_failure": true,
+  "reserve": 832,
+  "ram": 2
+ },
+ {
+  "name": "trim1",
+  "env": {
+   "STRATA35_SERIAL": "1"
+  },
+  "exe": "../phase35/variant35.exe",
+  "n": 220,
+  "cases": [
+   "code",
+   "zh",
+   "en",
+   "logic",
+   "doc"
+  ],
+  "allow_failure": true,
+  "reserve": 832,
+  "ram": 2
+ },
+ {
+  "name": "trim2",
+  "env": {
+   "STRATA35_SERIAL": "1"
+  },
+  "exe": "../phase35/variant35.exe",
+  "n": 220,
+  "cases": [
+   "code",
+   "zh",
+   "en",
+   "logic",
+   "doc"
+  ],
+  "allow_failure": true,
+  "reserve": 832,
+  "ram": 2
+ },
+ {
+  "name": "ctl2",
+  "env": {},
+  "exe": "../phase35/variant35.exe",
+  "n": 220,
+  "cases": [
+   "code",
+   "zh",
+   "en",
+   "logic",
+   "doc"
+  ],
+  "allow_failure": true,
+  "reserve": 832,
+  "ram": 2
+ },
+ {
+  "name": "qfuseStock",
+  "mode": "mtp1",
+  "n": 64,
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "env": {
+   "STRATA_QFUSE": "1"
+  },
+  "reserve": 832,
+  "ram": 2,
+  "allow_failure": true
+ },
+ {
+  "name": "qfusePlain",
+  "mode": "stepped",
+  "n": 64,
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "env": {
+   "STRATA_QFUSE": "1"
+  },
+  "reserve": 832,
+  "ram": 2,
+  "allow_failure": true
+ }
+]

@@ -1,0 +1,90 @@
+[
+ {
+  "name": "profileS",
+  "n": 96,
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "reserve": 768,
+  "allow_failure": true,
+  "env": {
+   "STRATA35_SERIAL": "1",
+   "P36_MODE": "1"
+  }
+ },
+ {
+  "name": "profileO",
+  "n": 96,
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "reserve": 768,
+  "allow_failure": true,
+  "env": {
+   "STRATA35_SERIAL": "0",
+   "P36_MODE": "1"
+  }
+ },
+ {
+  "name": "baseS",
+  "n": 96,
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "reserve": 768,
+  "allow_failure": true,
+  "env": {
+   "STRATA35_SERIAL": "1",
+   "P36_MODE": "0",
+   "P36_MARK": "1"
+  }
+ },
+ {
+  "name": "baseO",
+  "n": 96,
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "reserve": 768,
+  "allow_failure": true,
+  "env": {
+   "STRATA35_SERIAL": "0",
+   "P36_MODE": "0",
+   "P36_MARK": "1"
+  }
+ },
+ {
+  "name": "edgeS",
+  "n": 96,
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "reserve": 768,
+  "allow_failure": true,
+  "env": {
+   "STRATA35_SERIAL": "1",
+   "P36_MODE": "1",
+   "P36_MARK": "1"
+  }
+ },
+ {
+  "name": "baseS2",
+  "n": 96,
+  "cases": [
+   "code",
+   "zh"
+  ],
+  "reserve": 768,
+  "allow_failure": true,
+  "env": {
+   "STRATA35_SERIAL": "1",
+   "P36_MODE": "0",
+   "P36_MARK": "1"
+  }
+ }
+]

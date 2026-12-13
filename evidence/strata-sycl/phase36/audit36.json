@@ -1,0 +1,35 @@
+{
+  "runs": 31,
+  "cases": 71,
+  "ids": 9680,
+  "T2": 5322,
+  "excluded_micro_batch": [
+    "microCode",
+    "microS"
+  ],
+  "ids_without_rejected_timing": 9392,
+  "cpu_jobs": 428546,
+  "cpu_layers": 131280,
+  "cpu_mismatch": 0,
+  "resources": {
+    "gpu_max_mib": 15558.95,
+    "shared_max_mib": 567.82,
+    "proc_gpu_max": 13668.8,
+    "proc_shared_max": 74.02,
+    "proc_ws_peak": 9563.34,
+    "proc_private_peak": 17633.33,
+    "min_avail": 9576.63,
+    "min_commit_left": 2258.73,
+    "max_shared_delta_mib": 0.14
+  },
+  "baseline": {
+    "N": 617,
+    "TPW": 1.7828,
+    "wall": 49.0041,
+    "wait": 32.4398,
+    "host": 8.2743,
+    "cpu": 7.7542,
+    "draft": 4.1614,
+    "other_verify": 3.999
+  }
+}

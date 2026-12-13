@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arc A770 · 每个窗口的时间花在哪里</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f4;color:#17363c;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:990px;padding:34px 22px 55px;margin:auto}small{color:#42656a}h1{font-size:clamp(26px,4vw,43px);margin:6px 0 2px;line-height:1.35}
+h2{margin:0 0 15px;font-size:21px}p{margin:8px 0 14px}.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px;justify-content:space-between}
+section{background:#fff;padding:clamp(16px,3vw,29px);border:1px solid #d4e2df;border-radius:15px;margin-top:19px}
+select,button{font:inherit;color:inherit;background:#f6faf9;padding:6px 12px;border-radius:9px;border:1px solid #bad0cf;cursor:pointer}
+button:hover{background:#dbf0ec}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:24px}
+#value{font-size:40px;letter-spacing:-1px;color:#006955}input{width:100%;accent-color:#006955;cursor:pointer}
+.stack{display:flex;border-radius:6px;overflow:hidden;height:22px;margin:10px 0;background:#f2f5f4}
+#legend{display:flex;gap:5px 18px;flex-wrap:wrap;font-size:14px}.b{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
+#message{padding:12px 0;border-top:1px solid #e5e9e7;margin-top:15px}.bar{height:13px;border-radius:3px;background:#376687;display:block}
+.chart{display:grid;grid-template-columns:45px 1fr 54px;gap:7px 10px;align-items:center;font-size:15px}.chart b{text-align:right}
+#scenario{font-weight:600;color:#006955}footer{font-size:13px;margin:19px 0}a{color:#155774}
+</style>
+<main>
+<small>STRATA SYCL　 /　ARC A770 16 GB　 /　PHASE 3.5</small>
+<h1>每个窗口的时间花在哪里</h1>
+<p>模型为 Qwen4 35B A3B Q4_K_M。窗口最多验证两枚 token，实际产量受草稿接受率影响。</p>
+<section>
+<div class="row"><h2>解码时间与吞吐</h2><select id="topic" aria-label="选择题目"><option>五题加权</option><option>代码</option><option>中文</option><option>英文</option><option>逻辑</option><option>文档</option></select></div>
+<div class="g"><div><div id="source"></div><div class="stack" id="stack"></div><div id="legend"></div></div>
+<div><small id="scenario">按原始数据计算</small><div><b id="value" aria-live="polite"></b> tok/s</div><div id="window"></div></div></div>
+<div id="message"></div>
+<label for="wait">假设每窗 GPU-reach wait 降至 <b id="now"></b> ms</label><input type="range" id="wait" min="0" max="33" step="0.01">
+<div class="row"><button id="reset">回到实测</button><button id="outside">减少 2.28 ms</button><button id="fast">设为 15 ms</button><button id="slow">设为 18 ms</button></div>
+<p><small>只替换等待时间，保留 topA 实测产量和其余开销。2.28 ms 来自另一轮双题标记，按钮仅用于推演。无论怎样调节，都不代表新实测。</small></p>
+</section>
+<section><h2>图内区间覆盖了多少等待时间</h2>
+<div class="stack"><div style="width:92.78%;background:#086c63"></div><div style="width:7.22%;background:#c58a35"></div></div>
+<div class="row"><strong>图内重叠 29.28 ms</strong><strong>图外 2.28 ms</strong></div>
+<p>约 92.8% 的等待与首尾标记之间的执行区间重叠。图内可能在运算、访存、同步或等待下一个节点。图外包括启动和完成通知，测量无法单独给出驱动开销。</p>
+<small>来自 214 个时序有效窗口，每窗前 40 段。提交函数合计约 1.90 ms，另计。末段也单列。</small></section>
+<section><h2>固定 3,225 个热槽的预填充速度</h2><div class="g" id="pp"></div>
+<p><small>左列为分块上限，右列为 tok/s。8K 上下文、MTP 单草稿。同分块 EAGER 对照的 896 个输出 ID 全部匹配。此组与上方解码实验的专家布局不同。</small></p></section>
+<footer>本页完全离线。测量来源为 Phase 3 的 topA 日志及 Phase 3.5 的 mark、pfM 系列。<a href="Phase3.5-诊断报告.md">查看诊断报告</a></footer>
+</main>
+<script>
+const src=[[1.7828, 49.0041, 32.4398, 7.7542, 4.1614], [1.92982, 56.23, 32.06, 15.29, 4.18], [1.64179, 47.15, 32.03, 6.35, 4.13], [1.56028, 47.15, 32.28, 6.11, 4.13], [1.9469, 47.35, 32.48, 6.02, 4.19], [1.91304, 47.9, 33.45, 5.64, 4.19]],pf={"doc": [154.4269, 242.5905, 353.5759, 346.3374], "doc4": [161.4271, 248.7656, 343.3957, 394.6127]},el=id=>document.getElementById(id),sel=el('topic'),slider=el('wait');
+function update(reset=false){
+  const [p,w,t,c,d]=src[sel.selectedIndex];
+  if(reset){slider.max=t;slider.value=t}
+  const v=+slider.value,wall=w-t+v,needed=p*1000/65-(w-t);
+  el('source').textContent='原始窗口 '+w.toFixed(2)+' ms · '+p.toFixed(3)+' token/窗';
+  let labels='',bars='';
+  for(const [title,x,color] of [['等待',t,'#086c63'],['CPU 专家',c,'#426888'],['草稿',d,'#be8031'],['其余',w-t-c-d,'#8c7baa']]){
+     labels+='<span><i class="b" style="background:'+color+'"></i>'+title+' '+x.toFixed(2)+' ms</span>';
+     bars+='<span style="background:'+color+';width:'+(x/w*100)+'%"></span>';
+  }
+  el('legend').innerHTML=labels;el('stack').innerHTML=bars;
+  el('value').textContent=(p*1000/wall).toFixed(2);
+  el('window').textContent='当前窗口 '+wall.toFixed(2)+' ms';
+  el('scenario').textContent=Math.abs(v-t)<0.006?'由实测均值换算':'条件推算 · 未实测';
+  el('now').textContent=v.toFixed(2);
+  el('message').textContent=needed<0?'只压缩等待时间无法达到 65 tok/s。':'若要达到 65 tok/s，其余开销固定时，等待要降至约 '+needed.toFixed(2)+' ms。';
+}
+sel.onchange=()=>update(true);slider.oninput=()=>update();
+el('reset').onclick=()=>update(true);
+for(const [id,value] of [['outside',null],['fast',15],['slow',18]])el(id).onclick=()=>{slider.value=value??(+slider.max-2.28);update()};
+el('pp').innerHTML=Object.entries(pf).map(([k,series])=>'<div><b>'+(k==='doc'?'2,025':'4,474')+' token 文档</b><div class="chart">'+series.map((x,i)=>'<span>'+512*2**i+'</span><i class="bar" style="width:'+(x/4)+'%;background:'+(x===Math.max(...series)?'#086c63':'#426888')+'"></i><b>'+x.toFixed(1)+'</b>').join('')+'</div></div>').join('');
+update(true);
+</script></html>

@@ -1,0 +1,14 @@
+{
+  "completed": 74,
+  "review": [
+    "pin10",
+    "pinRepeat"
+  ],
+  "excluded": [
+    "workers16"
+  ],
+  "matched": 31332,
+  "passed": 58,
+  "reference": 14,
+  "long_samples": 8
+}

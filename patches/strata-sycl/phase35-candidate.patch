@@ -1,0 +1,129 @@
+--- a/engine/sycl/src/core/verify.cpp
++++ b/engine/sycl/src/core/verify.cpp
+@@ -220,6 +220,7 @@
+ // STRATA_VERIFY_STEPPED=1 (opt-in, Arc A-series): see Verifier::step_hook_.  STRATA_VERIFY_PIPE=0 serves without the
+ // helper thread (serial segments) for A/B runs.
+ const bool g_stepped = env_on("STRATA_VERIFY_STEPPED");
++const bool p35trim = env_on("STRATA35_SERIAL");
+ 
+ // STRATA_PIPE_HELPER_SIBLING=1 (opt-in, stepped mode): the host thread is pinned to one logical CPU and a std::thread
+ // inherits that mask, so the pipelined serve's pool helper and the main thread's flag-A wait share one CPU and the
+@@ -1081,6 +1082,9 @@
+     // Not for a batch window (batch_rec_): unless the stage is all-resident, run_slot_rows / batch_poll wait for each
+     // layer's doorbell, so a lean batch graph finishes with the ring silent ("verify batch: layer 0 never rang (graph
+     // finished)", then the engine dies). Batch windows keep the doorbell nodes; the solo window stays lean.
++    const bool p35serial = g_stepped && step_hook_ && !step_hook2_ && !remote_opt_ &&
++        !batch_rec_ && !device_plan_ && !ar_on() && !ep_on() && p35trim;
++    if (p35serial) std::fprintf(stderr,"P35 serial trim T=%d\n",(int)T);
+     const bool lean = lean_env && no_host_env && device_plan_ && !batch_rec_ && !step_hook_ && !step_hook2_ && !remote_opt_ && !always_publish_ && !g_stepped;
+     const WeightTable& wt = *wt_;
+     SessionState& ss = *ss_;
+@@ -1923,7 +1927,7 @@
+                 if (!lean) wait_flag_ge_or(m_flagA_, ring, skip_ + grp, cs, m_wrec_, kWaitDevicePlan);
+                 if (!lean) copy_i32_from_mapped_unless(pl, m_plan_ + (size_t) grp * (size_t) plan_i32_, plan_i32_, skip_ + grp, ring, cs);
+             } else {
+-                wait_flag_ge(m_flagA_, ring, cs, m_wrec_, kWaitPlan);   // the pool published this group's GPU plan
++                if (!p35serial) wait_flag_ge(m_flagA_, ring, cs, m_wrec_, kWaitPlan);   // the pool published this group's GPU plan
+                 copy_i32_from_mapped(pl, m_plan_ + (size_t) grp * (size_t) plan_i32_, plan_i32_, cs);
+             }
+             stamp(l, 19, grp);
+@@ -1932,8 +1936,8 @@
+             // stepped mode: the plan copy + VRAM groups end a segment, so they run while the CPU computes its rows
+             if (step_hook2_ && !step_hook2_(l, grp)) { if (err.empty()) err = "verify: stepped split failed"; return false; }
+             if (device_plan_) { if (!lean) wait_flag_ge_or(m_flagB_, ring, skip_ + grp, cs, m_wrec_, kWaitDevicePlan); }
+-            else wait_flag_ge(m_flagB_, ring, cs, m_wrec_, kWaitPcie);   // the PCIe share is in staging (DMA) or mapped
+-            if (!lean && sink_.pcie_mode == 2) {                 // stage it with a copy kernel, then point at staging
++            else if (!p35serial) wait_flag_ge(m_flagB_, ring, cs, m_wrec_, kWaitPcie);   // the PCIe share is in staging (DMA) or mapped
++            if (!lean && !p35serial && sink_.pcie_mode == 2) {                 // stage it with a copy kernel, then point at staging
+                 const int64_t per = G == 2 ? kStagingBlobs / 2 : kStagingBlobs;
+                 uint8_t* stage = staging_ + (size_t) (grp * per) * lay.max_blob;
+                 fetch_blobs(p_ptr2, p_counts + 2, stage, (int64_t) lay.blob_bytes(l), (int) per, cs);
+@@ -1942,14 +1946,14 @@
+             stamp(l, 21, grp);
+             // the PCIe share is pcie_frac of the misses: a few groups when the cache is cold, usually none (always none at
+             // pcie_frac 0), so its launch is kPcieGroupRows block rows striding over the groups, not cap of them
+-            if (!lean) grouped(p_ptr2, p_start2, p_counts + 2, kPcieGroupRows, hit_out);   // (lean: the device plan leaves it empty)
++            if (!lean && !p35serial) grouped(p_ptr2, p_start2, p_counts + 2, kPcieGroupRows, hit_out);   // (lean: the device plan leaves it empty)
+             stamp(l, 22, grp);
+             if (device_plan_) {   // no CPU share when the device planned the group: its rows are zeros
+                 if (!lean) wait_flag_ge_or(m_flag_, ring, skip_ + grp, cs, m_wrec_, kWaitDevicePlan);
+                 copy_or_zero_from_mapped(parts_out, m_ymiss_ + (size_t) tb * K * N, (long long) n * K * N,
+                                          skip_ + grp, ring, cs);
+             } else {
+-                wait_flag_ge(m_flag_, ring, cs, m_wrec_, kWaitRows);   // the CPU's share is in the mapped rows
++                if (!p35serial) wait_flag_ge(m_flag_, ring, cs, m_wrec_, kWaitRows);   // the CPU's share is in the mapped rows
+                 stamp(l, 23, grp);
+                 if (remote_opt_)   // #578: the helper's rows come back reduced; skip them as well
+                     remote_opt_->copy_rows(parts_out, m_ymiss_ + (size_t) tb * K * N, tb, n, p_dst, p_counts + 1, cs);
+@@ -2874,6 +2878,12 @@
+             _mm_sfence();
+             *(volatile uint32_t*) h_flag_ = want;
+             std::atomic_thread_fence(std::memory_order_seq_cst);
++            if (p35trim &&
++                (split || sink_.counts[2]!=0 || seg_[T].size()!=41 ||
++                 *(volatile uint32_t*)h_flagA_!=want || *(volatile uint32_t*)h_flagB_<want || *(volatile uint32_t*)h_flag_!=want)) {
++                err="Phase 3.5 serial test only supports 41 segments with published plans and zero PCIe groups";
++                return false;
++            }
+             st_wait += std::chrono::duration<double, std::milli>(b - a).count();
+             st_pool += ms_since(b);
+             return true;
+--- a/engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp
++++ b/engine/sycl/src/kernels/cuda/native_mmvq.dp.cpp
+@@ -2518,10 +2518,56 @@
+         if (lane == 0) y[std::size_t(j) * n_out + row] = v;
+     }
+ }
++// Q8_0 SG16 retains the 32 logical lanes and the original first XOR reduction.
++template <typename F,int NCOLS>
++void fold16(const typename F::Block* __restrict__ w, const Q81Block* __restrict__ x,
++            float* __restrict__ y,int n_in,int n_out){
++    static_assert(F::LPB==2);
++    auto item=sycl::ext::oneapi::this_work_item::get_nd_item<3>();
++    int lane=int(item.get_local_id(2)),row=int(item.get_group(2))*WARPS+int(item.get_local_id(1));
++    if(row>=n_out)return;
++    const int nb=n_in/32;
++    auto wr=w+std::size_t(row)*nb;
++    float acc[2][NCOLS]={};
++#pragma unroll
++    for(int h=0;h<2;h++){
++        const int logical=lane+16*h;
++        for(int kb=logical/F::LPB;kb<nb;kb+=32/F::LPB){
++            auto wv=F::load(wr+kb,logical%F::LPB);
++#pragma unroll
++            for(int j=0;j<NCOLS;j++)acc[h][j]+=F::apply(wv,x+std::size_t(j)*nb+kb);
++        }
++    }
++    auto sg=item.get_sub_group();
++#pragma unroll
++    for(int j=0;j<NCOLS;j++){
++        float v=acc[0][j]+acc[1][j];
++#pragma unroll
++        for(int o=8;o>0;o>>=1)v+=sycl::permute_group_by_xor(sg,v,o);
++        if(lane==0)y[std::size_t(j)*n_out+row]=v;
++    }
++}
+ template <typename F, int NCOLS>
+ void launch_wide32(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, dpct::queue_ptr s) {
+     const auto* w = static_cast<const typename F::Block*>(weights);
+     const auto* x = static_cast<const Q81Block*>(x_q8_1);
++    if constexpr (std::is_same_v<F,Wide32Q8> && NCOLS<=2) {
++        static const bool fold=[] {auto p=std::getenv("STRATA35_FOLD");return p && p[0]=='1';}();
++        if (fold && ((n_in==2048 && (n_out==8192 || n_out==12288)) ||
++                     (n_in==512 && n_out==2048) || (n_in==256 && n_out==8192))) {
++            const unsigned blocks=unsigned((std::size_t(n_out)+WARPS-1)/WARPS);
++            static thread_local unsigned tested=0;
++            const unsigned bit=n_in==256?1u:n_in==512?2u:n_out==8192?4u:8u;
++            if (!(tested&bit)) {
++                std::fprintf(stderr,"P35 SG16 selected K=%d M=%d T=%d\n",n_in,n_out,NCOLS);
++                tested|=bit;
++            }
++            strata::kprof::kp(s, __FILE__, __func__, __LINE__)->template parallel_for<dpct_kernel_name<class native_mmvq_fold16,F,dpct_kernel_scalar<NCOLS>>>(
++                sycl::nd_range<3>(sycl::range(1,1,blocks)*sycl::range(1,WARPS,16),sycl::range(1,WARPS,16)),
++                [=](sycl::nd_item<3>) [[sycl::reqd_sub_group_size(16)]] {fold16<F,NCOLS>(w,x,y,n_in,n_out);});
++            return;
++        }
++    }
+     if constexpr (strata::core::kCompiledGeometry.n_embd != 2560) {
+         int rpw = std::getenv("STRATA_MMVQ_WIDE_K_RPW") != nullptr ? wide_k_rpw() : 1;
+         static const bool shape_reuse = strata::bm_default_on("STRATA_MMVQ_SHAPE_RPW", s->get_device());
