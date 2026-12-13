@@ -15,7 +15,7 @@ q4_0 在 64K 和 128K 分别多容纳 179、355 个专家。这张表只测上�
 
 ## 每轮实际读完整份台账
 
-真实送入引擎的 token 数分别为 65,275 和 130,800，另生成 220 个。顺序为 int8 EAGER、q4_0 EAGER、int8 STEPPED 加 MTP、q4_0 STEPPED 加 MTP。每档独立进程，全部从零读入。入参、分块进度、原始 token 和计时分别见 [long.json](long.json)、logs 和 runs。
+真实送入引擎的 token 数分别为 65,275 和 130,800，另生成 220 个。顺序为 int8 EAGER、q4_0 EAGER、int8 STEPPED 加 MTP、q4_0 STEPPED 加 MTP。每档独立进程，全部从零读入。入参、分块进度、原始 token 和计时分别见 `long.json`、logs 和 runs。
 
 | 输入量 | KV | 同槽位数 | EAGER 预填充 | EAGER 解码 | MTP 预填充 | MTP 解码 | MTP 接受 | GPU 命中率 | 逐 token |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -30,7 +30,7 @@ q4_0 在 64K 和 128K 分别多容纳 179、355 个专家。这张表只测上�
 
 合成仓库季度台账里有四张例外复核单，目标单号大致在文档 6%、32%、63% 和 92% 处。64K 的正文内位置为 3,982、21,041、41,388、60,445，128K 为 7,904、42,015、82,679、120,738。以上按模板外的正文 token 计。每次都要求先列原始单号及数量，再计算总和。四张目标单是松柏 714628 号 37 箱、星湖 283941 号 68 箱、玉泉 965172 号 42 箱、白塔 431859 号 56 箱。
 
-八份输出均命中四张单，并给出 37 + 68 + 42 + 56 = 203。核对结果在 [retrieval.csv](retrieval.csv)。[64K int8](runs/L64mtp1i/1-ctx64.json)、[64K q4_0](runs/L64mtp1q/1-ctx64.json)、[128K int8](runs/L128mtp1i/1-ctx128.json) 和 [128K q4_0](runs/L128mtp1q/1-ctx128.json) 的原始文本可单独检查。
+八份输出均命中四张单，并给出 37 + 68 + 42 + 56 = 203。核对结果在 [retrieval.csv](../../evidence/strata-sycl/phase3/retrieval.csv)。64K int8（`runs/L64mtp1i/1-ctx64.json`）、64K q4_0（`runs/L64mtp1q/1-ctx64.json`）、128K int8（`runs/L128mtp1i/1-ctx128.json`） 和 128K q4_0（`runs/L128mtp1q/1-ctx128.json`） 的原始文本可单独检查。
 
 同一 KV 内各自逐 token 一致。跨 KV 的 64K EAGER 从第 1 个 token、128K 从第 117 个 token 开始不同，两处都是排版选择，后续内容也有变化。每个长度仅有一份合成文本，两个长度共享同一组目标事实。检索和求和通过仅支持这一组判断，未验证建议段的所有陈述，也未测困惑度、通用任务质量或多轮对话。
 

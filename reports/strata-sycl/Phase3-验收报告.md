@@ -8,13 +8,13 @@
 
 同模型固定布局对照 23.01 tok/s，换热度画像后在相近预算下为 31.15 tok/s，进一步改变配置达到 36.49 tok/s。相对固定布局累计提升约 58.6%，其中单换画像约 35.4%。切换专家的 CPU/GPU 位置会改变 greedy 轨迹，倍率属于同题整体性能。不能从这些数字推断已经超过现役 Vulkan。Phase 4 的同机同题复赛未启动。
 
-- [40×256 热度画像](profile.bin) · [排序与字节数](rank.csv) · [画像覆盖率](profile.json)
-- [逐档实测与原理](扫参记录.md) · [64K 和 128K](长上下文.md) · [采集与复验方式](测量口径.md)
-- [逐组校验](checks.csv) · [逐题结果](questions.csv) · [综合计时](summary.csv) · [内存与显存](resources.csv) · [检索核对](retrieval.csv)
+- [40×256 热度画像](../../patches/strata-sycl/profile.bin) · [排序与字节数](../../patches/strata-sycl/rank.csv) · [画像覆盖率](../../evidence/strata-sycl/phase3/profile.json)
+- [逐档实测与原理](Phase3-扫参记录.md) · [64K 和 128K](Phase3-长上下文.md) · [采集与复验方式](Phase3-测量口径.md)
+- [逐组校验](../../evidence/strata-sycl/phase3/checks.csv) · [逐题结果](../../evidence/strata-sycl/phase3/questions.csv) · [综合计时](../../evidence/strata-sycl/phase3/summary.csv) · [内存与显存](../../evidence/strata-sycl/phase3/resources.csv) · [检索核对](../../evidence/strata-sycl/phase3/retrieval.csv)
 
 ## 复验用的短上下文候选
 
-同一批独立五题，输入依次为 66、61、68、95、2,025 个 token，每题输出 220。全程原模型及内置 blk.40 MTP，不下载新模型、不降专家精度。各组都先单独预热。以总生成数除以总解码耗时，排除加载和预热。下表顺序对应 [top.json](top.json)。
+同一批独立五题，输入依次为 66、61、68、95、2,025 个 token，每题输出 220。全程原模型及内置 blk.40 MTP，不下载新模型、不降专家精度。各组都先单独预热。以总生成数除以总解码耗时，排除加载和预热。下表顺序对应 `top.json`。
 
 | 运行 | 专家来源 | CPU 缓存 GiB | 草稿数 | 解码 tok/s | 预填充 tok/s | 草稿接受 | 同布局 ID |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -34,7 +34,7 @@
 
 ### 可核查的设置
 
-[完整命令与环境](runs/topA/cmd.json) · [原 GGUF 高缓存命令](runs/topNative/cmd.json) · [启动与逐题耗时](runs/topA/stderr.log) · [原始输出 ID](runs/topA/stdout.log)
+完整命令与环境（`runs/topA/cmd.json`） · 原 GGUF 高缓存命令（`runs/topNative/cmd.json`） · 启动与逐题耗时（`runs/topA/stderr.log`） · 原始输出 ID（`runs/topA/stdout.log`）
 
 - 4,096 上限，512 预填充分块，int8 KV。固定预算 `--expert-cache 3035`，按层真实尺寸填入 4,876 槽，8,938 MiB。原机复验时逐次核对 INFO。预留 1,536 MiB 为分配参数，全部加载完成后的真实余量会更小。日常桌面若变化，应重新用 `--expert-cache auto --vram-reserve-mib 1536` 定容，不能保证与固定预算有相同输出。
 - `STRATA_VERIFY_STEPPED=1`，`STRATA_VERIFY_PIPE=0`，`STRATA_VERIFY_SPLIT=0`，`STRATA_LOOKAHEAD=0`。7 个 worker 加参与计算的主线程。保留默认引擎绑核，不限制整个进程的掩码。PCIe 分流关闭，静态专家表，不进行自适应交换。
@@ -56,14 +56,14 @@
 
 ## 必须保留的失败案例
 
-**排除 PCIe 10% 加 MTP。** 同一配置复现两次，实际发生 79 次解码 PCIe 路由，对同参数 plain EAGER 仅 168/384，首次分歧在代码第 151、中文第 19 个 token。无草稿的 STEPPED 对 EAGER 为 384/384。5% 档解码实际分流为零。详见 [pinRepeat](runs/pinRepeat/stdout.log)、[pinGold](runs/pinGold/stdout.log) 和 [pinPlain](runs/pinPlain/stdout.log)。
+**排除 PCIe 10% 加 MTP。** 同一配置复现两次，实际发生 79 次解码 PCIe 路由，对同参数 plain EAGER 仅 168/384，首次分歧在代码第 151、中文第 19 个 token。无草稿的 STEPPED 对 EAGER 为 384/384。5% 档解码实际分流为零。详见 pinRepeat（`runs/pinRepeat/stdout.log`）、pinGold（`runs/pinGold/stdout.log`） 和 pinPlain（`runs/pinPlain/stdout.log`）。
 
 **排除整进程 0x5555 配默认辅助线程。** 即使仅 7 worker 加主线程，双题仍从 29.45 降至 2.58 tok/s。单独关闭图提交辅助线程后恢复到 27.38 tok/s。8、12、16 个 worker 都未能击败默认设置。
 
 ## 证据核对
 
-[最终复核](verification.json) 收录 74 个已完成的运行，含 14 个参考运行、58 个同布局全部匹配的比较运行和 2 个 PCIe 失败运行。通过组共核对 31,332 个 token，含同题复测。中断的 workers16 保留原日志，排除在外。训练语料另计。每组均对照原始 stdout 与逐题 JSON，最终汇总和证据包可由 package.py 重建。
+[最终复核](../../evidence/strata-sycl/phase3/verification.json) 收录 74 个已完成的运行，含 14 个参考运行、58 个同布局全部匹配的比较运行和 2 个 PCIe 失败运行。通过组共核对 31,332 个 token，含同题复测。中断的 workers16 保留原日志，排除在外。训练语料另计。每组均对照原始 stdout 与逐题 JSON，最终汇总和证据包可由 package.py 重建。
 
 ## 交付边界
 
-测试与文件均保存在 strata-sycl 下。为复验长上下文和各档结果，保留本机可再生成的 [flat 目录](flat/) 约 19 GiB。独立证据压缩包不包含模型、重排权重或可执行程序。没有改动生产服务、模型管理器、生产配置或模型文件。尚未执行 Phase 4。
+测试与文件均保存在 strata-sycl 下。为复验长上下文和各档结果，保留本机可再生成的 flat 目录（`flat/`） 约 19 GiB。独立证据压缩包不包含模型、重排权重或可执行程序。没有改动生产服务、模型管理器、生产配置或模型文件。尚未执行 Phase 4。
