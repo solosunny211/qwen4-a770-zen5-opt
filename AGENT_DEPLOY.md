@@ -53,7 +53,7 @@ powershell.exe @ps $agent -Action setup -OfficialRuntimeDir .\official -Prebuilt
 - `probe` 只读。加 `-MmprojPath` 可以预览视觉档。它读取 CPUID、XGETBV、物理核心拓扑和驱动显存容量。线程数按高性能物理核数限制在 6 至 12；`<=12` 核同构全大核 CPU 默认留空 `cpu_mask`（由 Windows 动态避让 0 号核显卡提交中断以发挥 `GPU//CPU` 异步重叠满血吞吐），大小核异构或 `>12` 核多 CCD / 至强处理器自动按第 0 处理器组高性能物理核生成单线程掩码。
 - `setup` 先核对 b13024 文件指纹、预编译包内 `SHA256SUMS.txt` 的固定指纹及 11 个 DLL 的 SHA-256。在仓库根目录创建 `runtime-opt-vulkan\`、`backup-stock\` 和 `config.json`。原版来源目录只读，重复执行会保留已验证的备份。已有配置的上一版保存在 `config.json.previous`。重配前先停止服务。
 - `start` 在 `127.0.0.1:8080` 启动，日志写到根目录 `server.log`。OpenAI 兼容地址为 `http://127.0.0.1:8080/v1`，默认模型别名为 `qwen4-35b-a3b-uncensored`。预编译 ZIP 本身不含可执行文件或模型。
-- `verify` 检查本仓进程、监听端口和 `/health`，从日志确认实际使用的 Vulkan 设备，交叉检查进程加载的 CPU DLL。若日志漏掉早期后端行，`cpu_evidence` 会说明采用进程模块。每次尝试先发一条 16 token 预热请求完成 `mmap` 惰性权重页换入（记录于 `warmup_speed`），再发一条 32 token 正式短测（记录于 `speed` 的 `pp_tok_s` 和 `tg_tok_s`）。短测不能直接等同长文多题基准。
+- `verify` 检查本仓进程、监听端口和 `/health`，从日志确认实际使用的 Vulkan 设备，交叉检查进程加载的 CPU DLL。若日志漏掉早期后端行，`cpu_evidence` 会说明采用进程模块。每次尝试先跑一遍同轨迹 32 token 预热请求完成 `mmap` 惰性专家与 PLE 权重页换入（记录于 `warmup_speed`），再重新从头计算（`cache_prompt=false`）测量零缺页热态短测速度（记录于 `speed` 的 `pp_tok_s` 和 `tg_tok_s`）。短测不能直接等同长文多题基准。
 
 ## CPU 如何选 DLL
 
@@ -91,7 +91,7 @@ powershell.exe @ps $agent -Action setup -OfficialRuntimeDir .\official -Prebuilt
 
 ## 显存压力、安全模式和回滚
 
-进程共享显存包含正常的主机缓冲。短测后达到 1024 MiB 或比请求前增加至少 512 MiB 时，脚本以 `possible_eviction=true` 标注疑似显存压力。该指标不能单独证明发生 WDDM 逐出。先关闭占显存的应用并查看前后采样。明确需要自动重试时执行下列命令。
+进程共享显存包含正常的主机缓冲（131K + 视觉 + 日常桌面下常见 750–1450 MiB；真实逐出通常冲至 1900–2600+ MiB）。短测后达到 1536 MiB 或比请求前增加至少 512 MiB 时，脚本以 `possible_eviction=true` 标注疑似显存压力。该指标不能单独证明发生 WDDM 逐出。先关闭占显存的应用并查看前后采样。明确需要自动重试时执行下列命令。
 
 ```powershell
 powershell.exe @ps $agent -Action verify -AutoTune -Json

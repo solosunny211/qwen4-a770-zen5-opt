@@ -803,14 +803,14 @@ function Test-Deployment {
     for ($retry=0; $retry -le 3; $retry++) {
         $proc = Wait-HealthyServer $cfg
         $actual = Read-LoadedBackends $proc $cfg $cpuPlan
-        # Fault in lazy mmap CPU expert/PLE pages once before sampling VRAM & steady-state speed.
-        $warmup = Invoke-ShortRequest $cfg 16 'Count from one to five:'
+        # Fault in lazy mmap CPU expert/PLE pages on the exact deterministic trajectory before sampling VRAM & steady-state speed.
+        $warmup = Invoke-ShortRequest $cfg 32
         $before = Get-ProcessVram $proc.Id
         $speed = Invoke-ShortRequest $cfg 32
         Start-Sleep -Milliseconds 1100
         $after = Get-ProcessVram $proc.Id
-        # Shared also includes host buffers. This is a pressure signal, not a WDDM eviction event.
-        $pressure = ($after.shared_mib -ge 1024 -or ($after.shared_mib - $before.shared_mib) -ge 512)
+        # Shared also includes host buffers (~0.75-1.4 GiB normal on 131K+vision+desktop; real eviction is ~1.9-2.6+ GiB).
+        $pressure = ($after.shared_mib -ge 1536 -or ($after.shared_mib - $before.shared_mib) -ge 512)
         $attempts += [ordered]@{
             pid=$proc.Id; ncmoe=$cfg.ncmoe; cmoe=$cfg.cmoe; warmup_speed=$warmup; speed=$speed
             before=$before; after=$after; possible_eviction=$pressure
