@@ -31,12 +31,14 @@ def bands_png():
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">2I5B", size, size, 8, 2, 0, 0, 0)) +
             chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
 def run_case(label, ncmoe, tb, extra_args):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
 
-    log_path = Path(rf"F:\LocalLLM\cpu-zen5\logs\srv24_{label}.log")
+    log_path = Path(rf"{REPO_ROOT}\cpu-zen5\logs\srv24_{label}.log")
     env = os.environ.copy()
     env["GGML_VK_FORCE_STREAM_K"] = "1"
 
@@ -183,7 +185,7 @@ def main():
         ("nc22_mask_poll_B",   22, 12, mp),
     ]
     results = []
-    out_path = Path(r"F:\LocalLLM\cpu-zen5\logs\step2_4_ab_final.json")
+    out_path = Path(rf"{REPO_ROOT}\cpu-zen5\logs\step2_4_ab_final.json")
     for label, nc, tb, extra in plan:
         try:
             results.append(run_case(label, nc, tb, extra))

@@ -6,15 +6,19 @@ import json
 import ctypes
 from ctypes import wintypes
 
-COMPLETION = r"F:\LocalLLM\runtime-opt-vulkan\llama-completion.exe"
-MODEL = r"F:\LocalLLM\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
-PROMPT_8K = r"F:\LocalLLM\cpu-zen5\logs\prompt_8k.txt"
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+COMPLETION = rf"{REPO_ROOT}\runtime-opt-vulkan\llama-completion.exe"
+MODEL = rf"{REPO_ROOT}\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
+PROMPT_8K = rf"{REPO_ROOT}\cpu-zen5\logs\prompt_8k.txt"
 
 # Build a realistic ~8K-token prompt from llama.cpp source files (non-repetitive C++ & comments)
 def build_8k_prompt():
     src_files = [
-        r"F:\LocalLLM\llama.cpp-src\src\models\qwen4exp.cpp",
-        r"F:\LocalLLM\llama.cpp-src\ggml\src\ggml-cpu\tiled\tiled.cpp",
+        rf"{REPO_ROOT}\llama.cpp-src\src\models\qwen4exp.cpp",
+        rf"{REPO_ROOT}\llama.cpp-src\ggml\src\ggml-cpu\tiled\tiled.cpp",
     ]
     chunks = []
     for p in src_files:
@@ -95,8 +99,8 @@ def run_completion(args, label):
         "--lazy-mode", "on",
         "-no-cnv", "--simple-io", "--no-warmup", "--no-display-prompt",
     ] + args
-    out_file = rf"F:\LocalLLM\cpu-zen5\logs\{label}.out.txt"
-    err_file = rf"F:\LocalLLM\cpu-zen5\logs\{label}.err.txt"
+    out_file = rf"{REPO_ROOT}\cpu-zen5\logs\{label}.out.txt"
+    err_file = rf"{REPO_ROOT}\cpu-zen5\logs\{label}.err.txt"
     with open(out_file, "wb") as fout, open(err_file, "wb") as ferr:
         p = subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, stdout=fout, stderr=ferr)
         peak_ws = 0.0
@@ -180,7 +184,7 @@ if __name__ == "__main__":
         "--dry-multiplier", "1.0", "--dry-base", "1.75", "--dry-allowed-length", "2", "--dry-penalty-last-n", "8192",
     ], "short_n128_run3_diff_seed9999_cold_ple")
 
-    out_path = r"F:\LocalLLM\cpu-zen5\logs\step1_sampler_ple.json"
+    out_path = rf"{REPO_ROOT}\cpu-zen5\logs\step1_sampler_ple.json"
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out_all, f, indent=2)
     print(f"\nSaved to {out_path}")

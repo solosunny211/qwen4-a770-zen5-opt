@@ -22,6 +22,8 @@ def run_ub(label, cpu_dll, ncmoe, ub, tb, extra_args):
     return S.run_one(label, cpu_dll, ncmoe, tb, ["-ub", str(ub)] + extra_args)
 
 
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
 def main():
     d64 = ["-ctkd", "q8_0", "-ctvd", "q8_0", "--spec-draft-n-ubatch", "64"]
     pin8 = ["-C", "0x5555", "-Cb", "0x5555", "--poll", "50", "--poll-batch", "50"]
@@ -49,7 +51,7 @@ def main():
         shutil.copyfile(S.CPU_BASE, S.CPU_TARGET)
         print(f"Restored baseline DLL (sha={S.sha(S.CPU_TARGET)})", flush=True)
 
-    out_path = Path(r"F:\LocalLLM\cpu-zen5\logs\step5_4_clean_ab.json")
+    out_path = Path(rf"{REPO_ROOT}\cpu-zen5\logs\step5_4_clean_ab.json")
     out_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"Saved {out_path}", flush=True)
 

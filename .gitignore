@@ -22,4 +22,11 @@ __pycache__/
 .DS_Store
 Thumbs.db
 config.json
+config.json.previous
+.config-*.tmp
+.agent-*/
+backup-stock/
+server.pid
+proxy.pid
+last-cmd.txt
 mcp-servers.json

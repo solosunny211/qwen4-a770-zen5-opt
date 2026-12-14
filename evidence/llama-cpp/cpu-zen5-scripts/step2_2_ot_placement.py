@@ -4,9 +4,13 @@ import os
 import re
 import subprocess
 
-BENCH = r"F:\LocalLLM\runtime-opt-vulkan\llama-bench.exe"
-MODEL = r"F:\LocalLLM\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
-TENSORS = json.load(open(r"F:\LocalLLM\cpu-zen5\logs\gguf_tensors.json", "r", encoding="utf-8"))
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+BENCH = rf"{REPO_ROOT}\runtime-opt-vulkan\llama-bench.exe"
+MODEL = rf"{REPO_ROOT}\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
+TENSORS = json.load(open(rf"{REPO_ROOT}\cpu-zen5\logs\gguf_tensors.json", "r", encoding="utf-8"))
 
 MOE_TRUNK = [
     t for t in TENSORS
@@ -93,7 +97,7 @@ def main():
         results[name] = {"split": calc_split(rx, nc), "t8": r_tg, "t12": r_pp}
         print(f"[RESULT] {name:24s} | t8: {r_tg} | t12: {r_pp}", flush=True)
 
-    out_path = r"F:\LocalLLM\cpu-zen5\logs\step2_2_ot_placement.json"
+    out_path = rf"{REPO_ROOT}\cpu-zen5\logs\step2_2_ot_placement.json"
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
     print(f"\nSaved to {out_path}", flush=True)

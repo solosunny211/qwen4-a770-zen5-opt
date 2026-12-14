@@ -10,7 +10,7 @@
 param([string]$Action = '')
 
 # ---------------- 基础路径与默认配置 ----------------
-$Script:BaseDir       = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'config.json'))) { $PSScriptRoot } else { 'F:\LocalLLM' }
+$Script:BaseDir = if ((Split-Path -Leaf $PSScriptRoot) -eq 'scripts') { Split-Path -Parent $PSScriptRoot } else { $PSScriptRoot }
 $Script:ModelPath     = "$Script:BaseDir\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
 $Script:RuntimeSYCL      = "$Script:BaseDir\runtime-b13024"
 $Script:RuntimeVulkan    = "$Script:BaseDir\runtime-b13024-vulkan"
@@ -28,7 +28,7 @@ $Script:ProxyOutLog   = "$Script:BaseDir\proxy-out.log"
 $Script:DefaultConfig = [ordered]@{
     # ---- 模型与服务端参数 ----
     model            = "$Script:BaseDir\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
-    mmproj           = "$Script:BaseDir\models\mmproj-OpenUncensored_Qwen4-35B-A3B-Uncensored-f16.gguf"
+    mmproj           = ''
     backend          = 'vulkan'        # vulkan(推荐, 自编译A770优化版) 或 sycl
     runtime_dir      = "$Script:BaseDir\runtime-opt-vulkan"  # 留空=自动选 runtime-opt-vulkan / runtime-b13024
     host             = '127.0.0.1'     # 监听地址(改 0.0.0.0 可供局域网访问)
@@ -42,8 +42,8 @@ $Script:DefaultConfig = [ordered]@{
     cache_v          = 'q8_0'          # KV缓存V量化(留空=f16; q8_0省一半显存)
     threads          = 8               # Decode CPU线程数(9700X 8物理核最优)
     threads_batch    = 8               # Prefill CPU线程数(Zen 5 AVX512-VNNI优化版单核已满载, 8物理核独占L1D最优)
-    cpu_mask         = '0x5555'        # Decode 绑核掩码(9700X 8个物理核, 避开SMT争抢; 留空=不绑核)
-    cpu_mask_batch   = '0x5555'        # Prefill 绑核掩码(独占8物理核, 留8个SMT逻辑核给Windows/Vulkan驱动; 留空=继承cpu_mask)
+    cpu_mask         = ''              # Decode 绑核掩码(留空=由Windows调度器动态避让桌面/驱动中断; 设0x5555可硬绑8物理核)
+    cpu_mask_batch   = ''              # Prefill 绑核掩码(留空=动态调度; 设0x5555可硬绑8物理核)
     poll             = 50              # Decode 线程自旋阈值(0-100; 50平衡延迟与Vulkan驱动调度)
     poll_batch       = 50              # Prefill 线程自旋阈值(0-100)
     batch            = 2048            # 逻辑批处理大小
@@ -51,8 +51,14 @@ $Script:DefaultConfig = [ordered]@{
     parallel         = 1               # 并行请求数(开MTP必须为1)
     flash_attn       = $true           # Flash Attention(长上下文推荐开启)
     no_op_offload    = $true           # --no-op-offload (Vulkan ncmoe<41 必开, 避免路由断言并提速Prefill)
+    vk_device         = 'Vulkan0'
+    vk_a770_xmx       = $false         # deploy-agent 仅对目标卡和达标驱动开启
     vk_force_stream_k = $true          # GGML_VK_FORCE_STREAM_K=1 (Vulkan专用, Prefill Stream-K 加速)
     vk_disable_mmvq  = $false          # GGML_VK_DISABLE_MMVQ (自编译优化版已内置修复, 无需再开)
+    vk_max_alloc_mib = 256             # GGML_VK_FORCE_MAX_ALLOCATION_SIZE(MiB; 256防Intel驱动32.0.101.9175+碎片显存巨块逐出, 0=默认)
+    vk_memory_priority = $true         # GGML_VK_ENABLE_MEMORY_PRIORITY=1 (Vulkan显存高驻留优先级, 抑制WDDM逐出)
+    vk_overlap_gpu_cpu = $true         # GGML_SCHED_OVERLAP_GPU_CPU=1 (A770 GPU ffn_shexp // 9700X CPU MoE 跨设备异步重叠, +8%提速且0 ULP位精确)
+    trim_ws_on_ready = $true           # 模型加载就绪后调用 EmptyWorkingSet 释放已拷贝至显存的 mmap 死页, 释放约8-9GiB可用内存
     immediate_cl     = $false          # Level Zero即时命令列表(SYCL专用)
     sycl_graph       = $true           # GGML_SYCL_ENABLE_GRAPH(SYCL+ncmoe时降低decode launch开销)
     sycl_sparse_fa   = $true           # GGML_SYCL_SPARSE_FA(Qwen4 QSA稀疏注意力加速)
@@ -88,8 +94,10 @@ $Script:DefaultConfig = [ordered]@{
     xtc_threshold      = 0.1           # XTC 阈值
     # ---- MoE 专家层卸载 ----
     cmoe               = $false        # 全部专家放 CPU(--cpu-moe; 极限省显存模式)
-    ncmoe              = 23            # 只把前 N 层专家放 CPU(--n-cpu-moe N; 配合draft省显存共14.1GiB, 即使桌面占1.6GiB显存也零WDDM溢出; 桌面干净时可降22/21)
-    moe_cache_mib      = 0             # b13024 新增: GPU 端 MoE 专家缓存 MiB(--moe-cache-mib, 0=关)
+    ncmoe              = 21            # A770 16GB 纯文本 21，启用视觉 23
+    moe_cache_mib      = 0             # GPU 端 MoE 专家缓存 MiB(--moe-cache-mib, 0=关; 可选3A混合档: ncmoe=30, moe_cache_mib=3000)
+    moe_cache_cpu_share = 1.0          # MoE 缓存未命中走 CPU 比例(--moe-cache-cpu-share; 静态画像模式需为 1.0)
+    moe_cache_profile  = ''            # 可选静态专家热度排序 CSV(LLAMA_MOE_CACHE_PROFILE, 如 strata-sycl\phase3\rank.csv; 留空=关闭)
     # ---- MTP 投机解码 (bartowski Qwen4 内置 Q4_0 MTP 头; 优化版 Vulkan+Zen5 CPU 实测 34.4-36.0 t/s) ----
     mtp                = $true         # 开 --spec-type draft-mtp (需 parallel=1)
     mtp_draft_n_max    = 1             # 每步最多草稿 token 数(Qwen4单层MTP实测1最优, 3会反降速)
@@ -97,14 +105,14 @@ $Script:DefaultConfig = [ordered]@{
     cache_v_draft      = 'q8_0'        # MTP 草稿上下文 KV V 量化(-ctvd; q8_0 省30MiB显存, 留空=默认f16)
     mtp_draft_ubatch   = 256           # MTP 草稿上下文物理批大小(--spec-draft-n-ubatch; 256比1024省415MiB显存且零降速, 0=默认)
     # ---- MCP 联网搜索(需 Node; 详见 MCP联网搜索.md) ----
-    mcp                = $true         # 开 --mcp-servers-config + --ui-mcp-proxy
+    mcp                = $false         # 开 --mcp-servers-config + --ui-mcp-proxy
     mcp_config         = "$Script:BaseDir\mcp\mcp-servers.json"
     # ---- 工具循环代理(方案B): 让任何客户端都能真正用上 MCP 工具 ----
-    proxy              = $true         # 随服务一起启动 node mcp\mcp-tool-proxy.js
+    proxy              = $false         # 随服务一起启动 node mcp\mcp-tool-proxy.js
     proxy_port         = 8081          # 客户端 Base URL 用 http://127.0.0.1:8081/v1
     proxy_max_iter     = 5             # 代理的工具循环最大轮数
     # ---- 网页界面默认设置 ----
-    ui_config          = "$Script:BaseDir\ui-config.json"
+    ui_config          = "$PSScriptRoot\ui-config.json"
     # ---- 槽位缓存落盘: 重启后恢复对话 KV ----
     slot_save          = $true         # 停止服务时自动保存, 启动时自动恢复
     slot_dir           = "$Script:BaseDir\slots"
@@ -116,35 +124,41 @@ $Script:DefaultConfig = [ordered]@{
 function Get-Config {
     $cfg = @{}
     foreach ($k in $Script:DefaultConfig.Keys) { $cfg[$k] = $Script:DefaultConfig[$k] }
-    if (Test-Path $Script:ConfigPath) {
+    if (Test-Path -LiteralPath $Script:ConfigPath) {
         try {
-            $loaded = Get-Content $Script:ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $loaded = Get-Content -LiteralPath $Script:ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
             foreach ($p in $loaded.PSObject.Properties) { $cfg[$p.Name] = $p.Value }
         } catch { Write-Host "  [警告] 配置文件读取失败，使用默认配置: $_" -ForegroundColor Yellow }
+    }
+    foreach ($key in 'model','mmproj','runtime_dir','slot_dir','ui_config','mcp_config','moe_cache_profile') {
+        if ($cfg[$key] -and ![IO.Path]::IsPathRooted($cfg[$key])) {
+            $cfg[$key] = [IO.Path]::GetFullPath((Join-Path $Script:BaseDir $cfg[$key]))
+        }
     }
     return $cfg
 }
 
 function Save-Config($cfg) {
-    $cfg | ConvertTo-Json | Set-Content $Script:ConfigPath -Encoding UTF8
+    $cfg | ConvertTo-Json | Set-Content -LiteralPath $Script:ConfigPath -Encoding UTF8
     Write-Host "  配置已保存到 $Script:ConfigPath" -ForegroundColor Green
 }
 
 function Get-RuntimeDir($cfg) {
-    if ($cfg.runtime_dir -and (Test-Path $cfg.runtime_dir)) { return $cfg.runtime_dir }
+    if ($cfg.runtime_dir -and (Test-Path -LiteralPath $cfg.runtime_dir)) { return $cfg.runtime_dir }
     if ($cfg.backend -eq 'vulkan') {
-        if (Test-Path $Script:RuntimeVulkanOpt) { return $Script:RuntimeVulkanOpt }
+        if (Test-Path -LiteralPath $Script:RuntimeVulkanOpt) { return $Script:RuntimeVulkanOpt }
         return $Script:RuntimeVulkan
     }
     return $Script:RuntimeSYCL
 }
 
 function Get-ServerPid {
-    if (Test-Path $Script:PidFile) {
-        $procId = Get-Content $Script:PidFile -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $Script:PidFile) {
+        $procId = Get-Content -LiteralPath $Script:PidFile -ErrorAction SilentlyContinue
         if ($procId) {
             $p = Get-Process -Id $procId -ErrorAction SilentlyContinue
-            if ($p) { return $p.Id }
+            $runtime = Get-RuntimeDir (Get-Config)
+            if ($p -and $p.Path -eq (Join-Path $runtime 'llama-server.exe')) { return $p.Id }
         }
     }
     return $null
@@ -164,7 +178,7 @@ function Start-Server {
     if ($existing) { Write-Host "  服务已在运行 (PID $existing)。如需重启请先停止。" -ForegroundColor Yellow; return }
 
     if (-not $cfg.model) { $cfg.model = $Script:ModelPath }
-    if (-not (Test-Path $cfg.model)) {
+    if (-not (Test-Path -LiteralPath $cfg.model)) {
         Write-Host "  [错误] 找不到模型文件: $cfg.model" -ForegroundColor Red; return
     }
 
@@ -195,14 +209,36 @@ function Start-Server {
         Remove-Item Env:GGML_SYCL_ENABLE_GRAPH -ErrorAction SilentlyContinue
         Remove-Item Env:GGML_SYCL_SPARSE_FA -ErrorAction SilentlyContinue
         Remove-Item Env:GGML_SYCL_DYNAMIC_PRECISION -ErrorAction SilentlyContinue
+        $env:GGML_VK_A770_XMX = if ($cfg.vk_a770_xmx) { '1' } else { '0' }
+        $env:GGML_VK_A770_XE_FA = $env:GGML_VK_A770_XMX
         if ($cfg.vk_force_stream_k) { $env:GGML_VK_FORCE_STREAM_K = '1' }
         else { Remove-Item Env:GGML_VK_FORCE_STREAM_K -ErrorAction SilentlyContinue }
         if ($cfg.vk_disable_mmvq) { $env:GGML_VK_DISABLE_MMVQ = '1' }
         else { Remove-Item Env:GGML_VK_DISABLE_MMVQ -ErrorAction SilentlyContinue }
+        if ($cfg.vk_max_alloc_mib -and [int]$cfg.vk_max_alloc_mib -gt 0) {
+            $env:GGML_VK_FORCE_MAX_ALLOCATION_SIZE = "$([int64]$cfg.vk_max_alloc_mib * 1024 * 1024)"
+        } else { Remove-Item Env:GGML_VK_FORCE_MAX_ALLOCATION_SIZE -ErrorAction SilentlyContinue }
+        if ($cfg.vk_memory_priority) { $env:GGML_VK_ENABLE_MEMORY_PRIORITY = '1' }
+        else { Remove-Item Env:GGML_VK_ENABLE_MEMORY_PRIORITY -ErrorAction SilentlyContinue }
+        if ($null -eq $cfg.vk_overlap_gpu_cpu -or $cfg.vk_overlap_gpu_cpu) {
+            $env:GGML_SCHED_OVERLAP_GPU_CPU = '1'
+            $env:LLAMA_QWEN4_OVERLAP_SHEXP  = '1'
+        } else {
+            $env:GGML_SCHED_OVERLAP_GPU_CPU = '0'
+            $env:LLAMA_QWEN4_OVERLAP_SHEXP  = '0'
+        }
+        if ($cfg.moe_cache_profile -and (Test-Path -LiteralPath $cfg.moe_cache_profile)) {
+            $env:LLAMA_MOE_CACHE_PROFILE = $cfg.moe_cache_profile
+            $env:LLAMA_MOE_CACHE_STATIC_MAX_BATCH = '1024'
+        } else {
+            Remove-Item Env:LLAMA_MOE_CACHE_PROFILE -ErrorAction SilentlyContinue
+            Remove-Item Env:LLAMA_MOE_CACHE_STATIC_MAX_BATCH -ErrorAction SilentlyContinue
+        }
     }
 
     # 组装命令行
     $serverArgs = @(
+        '-lv', '4',
         '-m', $cfg.model,
         '-ngl', $cfg.ngl,
         '-c', $cfg.ctx,
@@ -215,6 +251,7 @@ function Start-Server {
         '--parallel', $cfg.parallel,
         '--metrics'
     )
+    if ($cfg.backend -eq 'vulkan' -and $cfg.vk_device) { $serverArgs += @('--device', $cfg.vk_device) }
     if ($cfg.threads_batch -and [int]$cfg.threads_batch -gt 0) { $serverArgs += @('-tb', [int]$cfg.threads_batch) }
     if ($cfg.cpu_mask)       { $serverArgs += @('-C', $cfg.cpu_mask) }
     if ($cfg.cpu_mask_batch) { $serverArgs += @('-Cb', $cfg.cpu_mask_batch) }
@@ -259,6 +296,9 @@ function Start-Server {
     elseif ($cfg.ncmoe -gt 0) { $serverArgs += @('--n-cpu-moe', $cfg.ncmoe) }
     if ($cfg.moe_cache_mib -and [int]$cfg.moe_cache_mib -gt 0) {
         $serverArgs += @('--moe-cache-mib', [int]$cfg.moe_cache_mib)
+        if ($null -ne $cfg.moe_cache_cpu_share -and [double]$cfg.moe_cache_cpu_share -gt 0) {
+            $serverArgs += @('--moe-cache-cpu-share', "$($cfg.moe_cache_cpu_share)")
+        }
     }
     # ---- MTP 投机解码 (需模型自带 MTP 头, 且 parallel 必须为 1) ----
     if ($cfg.mtp) {
@@ -272,7 +312,7 @@ function Start-Server {
 
     # ---- 视觉投影器: 让模型能看图(需对应的 mmproj 文件) ----
     if ($cfg.mmproj) {
-        if (Test-Path $cfg.mmproj) {
+        if (Test-Path -LiteralPath $cfg.mmproj) {
             $serverArgs += @('-mm', $cfg.mmproj)
         } else {
             Write-Host "  [警告] 找不到视觉投影器 $($cfg.mmproj) —— 本次不启用看图能力" -ForegroundColor Yellow
@@ -281,7 +321,7 @@ function Start-Server {
 
     # ---- MCP 联网搜索: 拉起 mcp-servers.json 里定义的 MCP 服务器(如 web-search) ----
     if ($cfg.mcp) {
-        if (Test-Path $cfg.mcp_config) {
+        if (Test-Path -LiteralPath $cfg.mcp_config) {
             $serverArgs += @('--mcp-servers-config', $cfg.mcp_config, '--ui-mcp-proxy')
         } else {
             Write-Host "  [警告] 找不到 MCP 配置 $($cfg.mcp_config) —— 本次不启用联网搜索" -ForegroundColor Yellow
@@ -289,13 +329,13 @@ function Start-Server {
     }
 
     # ---- 网页界面默认设置(界面自己的工具循环上限 agenticMaxTurns 等) ----
-    if ($cfg.ui_config -and (Test-Path $cfg.ui_config)) {
+    if ($cfg.ui_config -and (Test-Path -LiteralPath $cfg.ui_config)) {
         $serverArgs += @('--ui-config-file', $cfg.ui_config)
     }
 
     # ---- 槽位缓存落盘: 让对话 KV 能跨重启恢复 ----
     if ($cfg.slot_save) {
-        if (-not (Test-Path $cfg.slot_dir)) { New-Item -ItemType Directory -Path $cfg.slot_dir -Force | Out-Null }
+        if (-not (Test-Path -LiteralPath $cfg.slot_dir)) { New-Item -ItemType Directory -Path $cfg.slot_dir -Force | Out-Null }
         $serverArgs += @('--slot-save-path', $cfg.slot_dir)
     }
 
@@ -305,22 +345,37 @@ function Start-Server {
         if ($extra) { $serverArgs += $extra }
     }
 
-    # 记录完整启动命令, 方便排查和算子优化复现
-    "$exe $($serverArgs -join ' ')" | Set-Content $Script:LastCmdFile -Encoding UTF8
+    # Start-Process 会拼接参数。保护含空格路径，并隐藏日志中的密钥。
+    $cmdLine = ($serverArgs | ForEach-Object {
+        $arg = [string]$_
+        if ($arg -match '\s|"') { '"' + ($arg -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"' }
+        else { $arg }
+    }) -join ' '
+    $display = if ($cfg.api_key) { $cmdLine.Replace([string]$cfg.api_key, '***') } else { $cmdLine }
+    "$exe $display" | Set-Content -LiteralPath $Script:LastCmdFile -Encoding UTF8
 
     Write-Host "  后端: $($cfg.backend) ($runtime) | 显卡卸载: $($cfg.ngl) 层 | 上下文: $($cfg.ctx)" -ForegroundColor Cyan
     Write-Host "  加载模式: load=$($cfg.load_mode) lazy=$($cfg.lazy_mode) | MoE: cmoe=$($cfg.cmoe) ncmoe=$($cfg.ncmoe) no_op_offload=$($cfg.no_op_offload) | MTP=$($cfg.mtp)" -ForegroundColor Cyan
     Write-Host "  正在启动服务 (Vulkan 通常 15-20 秒就绪, SYCL 首次需编译内核)..." -ForegroundColor Cyan
 
-    $p = Start-Process -FilePath $exe -ArgumentList $serverArgs -WindowStyle Minimized `
+    $p = Start-Process -FilePath $exe -ArgumentList $cmdLine -WorkingDirectory $runtime -WindowStyle Hidden -ErrorAction Stop `
         -RedirectStandardError $Script:LogFile -RedirectStandardOutput $Script:OutLog -PassThru
-    $p.Id | Set-Content $Script:PidFile
+    $p.Id | Set-Content -LiteralPath $Script:PidFile
     Write-Host "  已启动进程 PID $($p.Id)" -ForegroundColor Green
 
     # 等待就绪
     foreach ($i in 1..60) {
         Start-Sleep -Seconds 3
         if (Test-ServerHealth $cfg) {
+            if ($cfg.trim_ws_on_ready) {
+                try {
+                    if (-not ('LlmWin32Psapi' -as [type])) {
+                        Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class LlmWin32Psapi { [DllImport("psapi.dll")] public static extern bool EmptyWorkingSet(IntPtr hProcess); }'
+                    }
+                    $gp = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+                    if ($gp) { [void][LlmWin32Psapi]::EmptyWorkingSet($gp.Handle) }
+                } catch {}
+            }
             Write-Host "  ✔ 服务就绪!  网页界面: http://$($cfg.host):$($cfg.port)/" -ForegroundColor Green
             Write-Host "  ✔ OpenAI接口: http://$($cfg.host):$($cfg.port)/v1  (模型名: $($cfg.alias))" -ForegroundColor Green
             Restore-Slot $cfg
@@ -330,7 +385,7 @@ function Start-Server {
         $proc = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
         if (-not $proc) {
             Write-Host "  [错误] 进程已退出，请查看日志 ($Script:LogFile):" -ForegroundColor Red
-            Get-Content $Script:LogFile -Tail 15 | ForEach-Object { Write-Host "    $_" }
+            Get-Content -LiteralPath $Script:LogFile -Tail 15 | ForEach-Object { Write-Host "    $_" }
             return
         }
         Write-Host "    加载中... ($($i*3) 秒)" -ForegroundColor DarkGray
@@ -381,19 +436,19 @@ function Restore-Slot($cfg) {
 
 # ---------------- 功能: 工具循环代理(方案B) ----------------
 function Get-ProxyPid {
-    if (Test-Path $Script:ProxyPidFile) {
-        $v = Get-Content $Script:ProxyPidFile -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($v -and (Get-Process -Id $v -ErrorAction SilentlyContinue)) { return [int]$v }
+    if (Test-Path -LiteralPath $Script:ProxyPidFile) {
+        $v = Get-Content -LiteralPath $Script:ProxyPidFile -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($v -match '^[0-9]+$') {
+            $node = Get-CimInstance Win32_Process -Filter "ProcessId=$v AND Name='node.exe'" -ErrorAction SilentlyContinue
+            if ($node -and $node.CommandLine.Contains($Script:ProxyScript)) { return [int]$v }
+        }
     }
-    $cfg = Get-Config
-    $conn = Get-NetTCPConnection -LocalPort $cfg.proxy_port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($conn) { return [int]$conn.OwningProcess }
     return $null
 }
 
 function Start-Proxy($cfg) {
     if (-not $cfg.proxy) { return }
-    if (-not (Test-Path $Script:ProxyScript)) {
+    if (-not (Test-Path -LiteralPath $Script:ProxyScript)) {
         Write-Host "  [警告] 找不到代理脚本 $Script:ProxyScript —— 跳过工具循环代理" -ForegroundColor Yellow
         return
     }
@@ -408,7 +463,7 @@ function Start-Proxy($cfg) {
     $env:MAX_ITER   = "$($cfg.proxy_max_iter)"
     $pp = Start-Process -FilePath 'node' -ArgumentList @($Script:ProxyScript) -WindowStyle Hidden `
         -RedirectStandardError $Script:ProxyLogFile -RedirectStandardOutput $Script:ProxyOutLog -PassThru
-    $pp.Id | Set-Content $Script:ProxyPidFile
+    $pp.Id | Set-Content -LiteralPath $Script:ProxyPidFile
     foreach ($i in 1..15) {
         Start-Sleep -Seconds 1
         try {
@@ -432,7 +487,7 @@ function Stop-Proxy {
         Stop-Process -Id $alive -Force -ErrorAction SilentlyContinue
         Write-Host "  已停止工具循环代理 (PID $alive)" -ForegroundColor Green
     }
-    Remove-Item $Script:ProxyPidFile -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $Script:ProxyPidFile -ErrorAction SilentlyContinue
 }
 
 # ---------------- 功能: 停止服务 ----------------
@@ -444,17 +499,10 @@ function Stop-Server {
         Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
         Write-Host "  已停止服务 (PID $procId)" -ForegroundColor Green
     } else {
-        # 备用: 按端口查找
-        $conn = Get-NetTCPConnection -LocalPort $cfg.port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($conn) {
-            Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
-            Write-Host "  已按端口停止服务 (PID $($conn.OwningProcess))" -ForegroundColor Green
-        } else {
-            Write-Host "  服务未在运行。" -ForegroundColor Yellow
-        }
+        Write-Host "  未找到本目录启动的服务。" -ForegroundColor Yellow
     }
-    Remove-Item $Script:PidFile -ErrorAction SilentlyContinue
-    Stop-Proxy
+    Remove-Item -LiteralPath $Script:PidFile -ErrorAction SilentlyContinue
+    if ($cfg.proxy) { Stop-Proxy }
 }
 
 # ---------------- 功能: 查看状态 ----------------
@@ -494,7 +542,7 @@ function Show-Status {
         Write-Host "  Vulkan优化: stream_k=$($cfg.vk_force_stream_k) disable_mmvq=$($cfg.vk_disable_mmvq)" -ForegroundColor Cyan
     }
     if ($cfg.mcp) {
-        $mcpOk = Test-Path $cfg.mcp_config
+        $mcpOk = Test-Path -LiteralPath $cfg.mcp_config
         Write-Host "  MCP联网搜索=开启 $(if ($mcpOk) { '✓' } else { '(配置缺失!)' })  $($cfg.mcp_config)" -ForegroundColor $(if ($mcpOk) { 'Cyan' } else { 'Yellow' })
     } else {
         Write-Host "  MCP联网搜索=关闭" -ForegroundColor DarkGray
@@ -507,7 +555,7 @@ function Show-Status {
     } else {
         Write-Host "  工具循环代理=关闭" -ForegroundColor DarkGray
     }
-    if ($cfg.mmproj -and (Test-Path $cfg.mmproj)) {
+    if ($cfg.mmproj -and (Test-Path -LiteralPath $cfg.mmproj)) {
         Write-Host "  视觉(mmproj)=已启用  $(Split-Path $cfg.mmproj -Leaf)" -ForegroundColor Cyan
     } else {
         Write-Host "  视觉(mmproj)=未启用(模型看不到图片)" -ForegroundColor DarkGray
@@ -551,7 +599,7 @@ function Set-Parameters {
     $cfg.no_op_offload = ($nopo -eq 'on')
     $cm = Read-Value 'cmoe' $(if ($cfg.cmoe) { 'on' } else { 'off' }) 'MoE专家全放CPU cmoe (on/off; 极限省显存时用)'
     $cfg.cmoe = ($cm -eq 'on')
-    $cfg.ncmoe     = [int](Read-Value 'ncmoe' $cfg.ncmoe '只把前N层专家放CPU ncmoe (0=关; A770+131K+视觉+MTP实测22最优)')
+    $cfg.ncmoe     = [int](Read-Value 'ncmoe' $cfg.ncmoe '只把前N层专家放CPU ncmoe (0=关; A770 16GB 纯文本21，视觉23)')
     $cfg.moe_cache_mib = [int](Read-Value 'moe_cache_mib' $cfg.moe_cache_mib 'GPU端MoE专家缓存 MiB (0=关)')
     $cfg.lazy_mode = Read-Value 'lazy_mode' $cfg.lazy_mode 'SSD按需懒加载 lazy_mode (on/auto/off; Qwen4强烈推荐on)'
     $cfg.override_tensor = Read-Value 'override_tensor' $cfg.override_tensor '张量覆盖 -ot (留空=默认; 例 per_layer_token_embd=CPU)'
@@ -655,9 +703,9 @@ function Invoke-Benchmark {
 
 # ---------------- 功能: 查看日志 ----------------
 function Show-Log {
-    if (-not (Test-Path $Script:LogFile)) { Write-Host "  暂无日志。" -ForegroundColor Yellow; return }
+    if (-not (Test-Path -LiteralPath $Script:LogFile)) { Write-Host "  暂无日志。" -ForegroundColor Yellow; return }
     Write-Host "  ======== 服务日志 (最后30行) ========" -ForegroundColor Cyan
-    Get-Content $Script:LogFile -Tail 30 -Encoding UTF8 | ForEach-Object { Write-Host "  $_" }
+    Get-Content -LiteralPath $Script:LogFile -Tail 30 -Encoding UTF8 | ForEach-Object { Write-Host "  $_" }
 }
 
 # ---------------- 功能: 查看显卡设备 ----------------
@@ -830,17 +878,6 @@ function Test-ScriptUpdated {
     if (-not $Script:SelfStamp) { $Script:SelfStamp = Get-ScriptStamp; return $false }
     return ((Get-ScriptStamp) -ne $Script:SelfStamp)
 }
-
-# ---------------- 自动同步桌面副本 ----------------
-function Sync-ToDesktop {
-    $desktop = [Environment]::GetFolderPath('Desktop')
-    if (-not $desktop -or -not (Test-Path $desktop)) { return }
-    foreach ($f in @('llm-manager.ps1', 'llm-manager.bat', 'Agent接入参数.md', 'README.md')) {
-        $src = Join-Path $Script:BaseDir $f
-        if (Test-Path $src) { Copy-Item $src -Destination $desktop -Force -ErrorAction SilentlyContinue }
-    }
-}
-Sync-ToDesktop   # 每次运行自动把最新文件同步到桌面
 
 # ---------------- 入口 ----------------
 # 被"."点源(即自我重载)时只重定义函数, 不执行调度 —— 否则会无限递归

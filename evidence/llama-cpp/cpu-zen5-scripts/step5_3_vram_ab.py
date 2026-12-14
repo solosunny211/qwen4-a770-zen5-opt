@@ -27,8 +27,10 @@ from step2_3_moe_cache_server import (
 from step5_2_server_ab import bands_png, RUNTIME, CPU_TARGET, CPU_BASE, CPU_NEW, sha
 
 
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
 def build_long_prose():
-    txt = Path(r"F:\LocalLLM\算子优化交接基线.md").read_text(encoding="utf-8")
+    txt = Path(rf"{REPO_ROOT}\reports\llama-cpp\算子优化交接基线.md").read_text(encoding="utf-8")
     # ~4,200 tokens realistic technical document
     return txt[:8200] + "\n\nPlease summarize all optimization findings, bottlenecks, and recommendations above:\n"
 
@@ -39,7 +41,7 @@ def run_one(label: str, cpu_dll: Path, ncmoe: int, tb: int, extra_args: list):
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
 
-    log_path = Path(rf"F:\LocalLLM\cpu-zen5\logs\srv53_{label}.log")
+    log_path = Path(rf"{REPO_ROOT}\cpu-zen5\logs\srv53_{label}.log")
     env = os.environ.copy()
     env["GGML_VK_FORCE_STREAM_K"] = "1"
 
@@ -211,7 +213,7 @@ def main():
         shutil.copyfile(CPU_BASE, CPU_TARGET)
         print(f"Restored baseline DLL (sha={sha(CPU_TARGET)})", flush=True)
 
-    out_path = Path(r"F:\LocalLLM\cpu-zen5\logs\step5_3_vram_ab.json")
+    out_path = Path(rf"{REPO_ROOT}\cpu-zen5\logs\step5_3_vram_ab.json")
     out_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"Saved {out_path}", flush=True)
 

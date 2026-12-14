@@ -6,11 +6,13 @@ import shutil
 import subprocess
 import sys
 
-RUNTIME = Path(r"F:\LocalLLM\runtime-opt-vulkan")
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+RUNTIME = Path(rf"{REPO_ROOT}\runtime-opt-vulkan")
 TARGET_DLL = RUNTIME / "ggml-cpu-zen4.dll"
-BASE_DLL = Path(r"F:\LocalLLM\cpu-zen5\baseline\ggml-cpu-zen4.dll")
-NEW_DLL = Path(r"F:\LocalLLM\llama.cpp-build-cpu\bin\ggml-cpu.dll")
-MODEL = r"F:\LocalLLM\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
+BASE_DLL = Path(rf"{REPO_ROOT}\cpu-zen5\baseline\ggml-cpu-zen4.dll")
+NEW_DLL = Path(rf"{REPO_ROOT}\llama.cpp-build-cpu\bin\ggml-cpu.dll")
+MODEL = rf"{REPO_ROOT}\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
 BENCH = str(RUNTIME / "llama-bench.exe")
 
 
@@ -93,7 +95,7 @@ def main():
         install_dll(BASE_DLL)
         print(f"Restored baseline DLL (sha={sha256(TARGET_DLL)})", flush=True)
 
-    out_path = Path(r"F:\LocalLLM\cpu-zen5\logs\step3_ab_bench.json")
+    out_path = Path(rf"{REPO_ROOT}\cpu-zen5\logs\step3_ab_bench.json")
     out_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
 
 

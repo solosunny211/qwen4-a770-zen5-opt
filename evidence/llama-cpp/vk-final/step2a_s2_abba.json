@@ -1,0 +1,362 @@
+[
+  {
+    "label": "s1b_r1",
+    "ncmoe": 23,
+    "ctk": "q8_0",
+    "ctv": "q8_0",
+    "n_max": 1,
+    "p_min": 0.0,
+    "temp": 0.0,
+    "idle": {
+      "idle_ded_mib": 1171.5,
+      "idle_shr_mib": 60.1
+    },
+    "cases": {
+      "code": {
+        "pp_n": 66,
+        "pp_ms": 532.2,
+        "pp_ts": 124.02,
+        "tg_n": 220,
+        "tg_ms": 5888.6,
+        "tg_ts": 37.36,
+        "draft_n": 114,
+        "draft_acc": 105,
+        "acc_rate": 92.1,
+        "text": "```python\n\"\"\"\n线程安全、有容量限制和过期时间的 LRU 缓存。\n\"\"\"\n\nfrom __future__ import annotations\n\nimport threading\nimport time\nfrom collections import OrderedDict\nfrom typing import Generic, Hashable, Optional, TypeVar\n\nK = TypeVar(\"K\", bound=Hashable)\nV = TypeVar(\"V\")\n\n\nclass _Entry(Generic[K, V]):\n    \"\"\"缓存条目，携带值和过期时间戳。\"\"\"\n\n    __slots__ = (\"value\", \"expire_at\")\n\n    def __init__(self, value: V, expire_at: Optional[float]) -> None:\n        self.value: V = value\n        self.expire_at: Optional[float] = expire_at  # None 表示永不过期\n\n    def is_expired(self, now: float) -> bool:\n        return self.expire_at is not None and now >= self.expire_at\n\n\nclass TTLCache(Generic[K, V]):\n    \"\"\"\n    线程安全的 LRU 缓存，支持：\n    - 最大"
+      },
+      "zh": {
+        "pp_n": 61,
+        "pp_ms": 513.0,
+        "pp_ts": 118.92,
+        "tg_n": 220,
+        "tg_ms": 6483.3,
+        "tg_ts": 33.93,
+        "draft_n": 134,
+        "draft_acc": 85,
+        "acc_rate": 63.4,
+        "text": "# 航天员为什么\"飘\"起来？\n\n## 先说结论\n\n航天员在空间站里飘浮，并不是因为\"没有重力\"，而是因为他们和空间站都在围绕地球做自由落体运动——只不过他们拥有足够大的水平速度，使得下落的方向不断被\"甩\"成弯曲的轨道，永远落不到地面上。这种状态叫做**持续自由落体**，也就是我们所说的失重。\n\n## 三个例子帮你理解\n\n**例子一：抛出的球**\n\n想象你站在操场上用力把一个球水平扔出去。球会划出一道弧线然后落地。如果你扔得更用力，球飞得更远，弧线更平缓。当速度大到一定程度（约每秒7.9公里），球下落4.9米的同时，地球表面也恰好\"弯\"下了4.9米——球永远在落，却永远落不到地面。这就是轨道。\n\n**例子二：下落的电梯**\n\n一部电梯的缆绳突然断了，电梯和里面的人都开始加速下坠。在落地前的那一瞬间，人会觉得自己的脚底"
+      },
+      "en": {
+        "pp_n": 68,
+        "pp_ms": 527.1,
+        "pp_ts": 129.0,
+        "tg_n": 220,
+        "tg_ms": 6351.0,
+        "tg_ts": 34.64,
+        "draft_n": 130,
+        "draft_acc": 88,
+        "acc_rate": 67.7,
+        "text": "## Measuring and Reducing Water Loss: A Practical Guide for Small Coastal Towns\n\n**Start here: Install a master meter on your water source and read it every morning at the same time.** If you don't already have one, this single action costs a few hundred dollars and immediately tells you how much water leaves your system each day. Without this baseline number, every other effort is guesswork.\n\n### Why Water Loss Matters in a Coastal Context\n\nCoastal towns face unique pressures: saltwater intrusion can degrade pipes, tourism spikes demand seasonally, and aging infrastructure often sits in corrosive marine air. Water loss isn't just wasted volume—it's wasted energy from pumping, treatment chemicals, and sometimes expensive desalination. Reducing losses by even 15% can defer capital spending on new sources.\n\n### Step-by-Step Approach\n\n**1. Establish your baseline.** Record total daily production for one full week. This is your Input Volume.\n\n**2. Measure consumption.** Sum all billed metered readings (residential, commercial, industrial). This is your B"
+      },
+      "logic": {
+        "pp_n": 95,
+        "pp_ms": 667.6,
+        "pp_ts": 142.3,
+        "tg_n": 220,
+        "tg_ms": 5663.4,
+        "tg_ts": 38.85,
+        "draft_n": 116,
+        "draft_acc": 103,
+        "acc_rate": 88.8,
+        "text": "# 五人值班安排问题\n\n## 答案\n\n共有 **2 种**可行安排：\n\n| 方案 | 周一 | 周二 | 周三 | 周四 | 周五 |\n|------|------|------|------|------|------|\n| **方案一** | 甲 | 乙 | 戊 | 丙 | 丁 |\n| **方案二** | 丁 | 甲 | 丙 | 乙 | 戊 |\n\n---\n\n## 完整枚举排除过程\n\n### 第一步：列出所有约束\n\n1. **甲比丙早两天**：丙 = 甲 + 2\n2. **乙比丁晚一天**：丁 = 乙 + 1\n3. **戊不在周一或周五**：戊 ∈ {周二, 周三, 周四}\n4. **丙不在周三**：丙 ≠ 3\n\n### 第二步：确定 (甲, 丙) 的可能取值\n\n由约束1，丙 = 甲 + 2，且甲、丙 ∈ {"
+      },
+      "doc": {
+        "pp_n": 2025,
+        "pp_ms": 3516.4,
+        "pp_ts": 575.87,
+        "tg_n": 220,
+        "tg_ms": 5749.8,
+        "tg_ts": 38.26,
+        "draft_n": 116,
+        "draft_acc": 102,
+        "acc_rate": 87.9,
+        "text": "# 青松站水文台账分析报告\n\n## 一、首尾期实际数字引用\n\n**第001期（台账起始期）：** 青松站降雨量35毫米，蓄水量406万立方米，南岸支渠用水17万立方米，闸门检修。\n\n**第055期（台账最后一期）：** 青松站降雨量23毫米，蓄水量300万立方米，南岸支渠用水23万立方米，渠道清淤。\n\n从首尾两期对比来看，降雨量由35毫米降至23毫米，减少了12毫米；蓄水量由406万立方米降至300万立方米，减少了106万立方米，降幅达26.1%；南岸支渠用水则由17万立方米增至23万立方米，增加了6万立方米，增幅约35.3%。首尾数据呈现出蓄水量显著下降而用水量上升的趋势，值得深入分析。\n\n## 二、按时间顺序的变化概括\n\n通览全部55期"
+      }
+    },
+    "combined_tg_ts": 36.5,
+    "combined_pp_ts": 402.17,
+    "doc_pp_ts": 575.87,
+    "tot_draft_n": 610,
+    "tot_draft_acc": 483,
+    "tot_acc_rate": 79.2,
+    "mem": {
+      "ad_ded_peak_mib": 15918.4,
+      "ad_shr_peak_mib": 454.5,
+      "proc_ded_peak_mib": 14747.0,
+      "proc_shr_peak_mib": 394.3,
+      "ws_peak_gib": 11.79,
+      "priv_peak_gib": 17.58,
+      "ram_avail_min_gib": 10.83
+    }
+  },
+  {
+    "label": "s2_r1",
+    "ncmoe": 23,
+    "ctk": "q8_0",
+    "ctv": "q8_0",
+    "n_max": 1,
+    "p_min": 0.0,
+    "temp": 0.0,
+    "idle": {
+      "idle_ded_mib": 1173.8,
+      "idle_shr_mib": 57.5
+    },
+    "cases": {
+      "code": {
+        "pp_n": 66,
+        "pp_ms": 549.3,
+        "pp_ts": 120.16,
+        "tg_n": 220,
+        "tg_ms": 5931.4,
+        "tg_ts": 37.09,
+        "draft_n": 114,
+        "draft_acc": 105,
+        "acc_rate": 92.1,
+        "text": "```python\n\"\"\"\n线程安全、有容量限制和过期时间的 LRU 缓存。\n\"\"\"\n\nfrom __future__ import annotations\n\nimport threading\nimport time\nfrom collections import OrderedDict\nfrom typing import Generic, Hashable, Optional, TypeVar\n\nK = TypeVar(\"K\", bound=Hashable)\nV = TypeVar(\"V\")\n\n\nclass _Entry(Generic[K, V]):\n    \"\"\"缓存条目，携带值和过期时间戳。\"\"\"\n\n    __slots__ = (\"value\", \"expire_at\")\n\n    def __init__(self, value: V, expire_at: Optional[float]) -> None:\n        self.value: V = value\n        self.expire_at: Optional[float] = expire_at  # None 表示永不过期\n\n    def is_expired(self, now: float) -> bool:\n        return self.expire_at is not None and now >= self.expire_at\n\n\nclass TTLCache(Generic[K, V]):\n    \"\"\"\n    线程安全的 LRU 缓存，支持：\n    - 最大"
+      },
+      "zh": {
+        "pp_n": 61,
+        "pp_ms": 534.5,
+        "pp_ts": 114.14,
+        "tg_n": 220,
+        "tg_ms": 6513.0,
+        "tg_ts": 33.78,
+        "draft_n": 134,
+        "draft_acc": 85,
+        "acc_rate": 63.4,
+        "text": "# 航天员为什么\"飘\"起来？\n\n## 先说结论\n\n航天员在空间站里飘浮，并不是因为\"没有重力\"，而是因为他们和空间站都在围绕地球做自由落体运动——只不过他们拥有足够大的水平速度，使得下落的方向不断被\"甩\"成弯曲的轨道，永远落不到地面上。这种状态叫做**持续自由落体**，也就是我们所说的失重。\n\n## 三个例子帮你理解\n\n**例子一：抛出的球**\n\n想象你站在操场上用力把一个球水平扔出去。球会划出一道弧线然后落地。如果你扔得更用力，球飞得更远，弧线更平缓。当速度大到一定程度（约每秒7.9公里），球下落4.9米的同时，地球表面也恰好\"弯\"下了4.9米——球永远在落，却永远落不到地面。这就是轨道。\n\n**例子二：下落的电梯**\n\n一部电梯的缆绳突然断了，电梯和里面的人都开始加速下坠。在落地前的那一瞬间，人会觉得自己的脚底"
+      },
+      "en": {
+        "pp_n": 68,
+        "pp_ms": 541.5,
+        "pp_ts": 125.58,
+        "tg_n": 220,
+        "tg_ms": 6395.7,
+        "tg_ts": 34.4,
+        "draft_n": 130,
+        "draft_acc": 88,
+        "acc_rate": 67.7,
+        "text": "## Measuring and Reducing Water Loss: A Practical Guide for Small Coastal Towns\n\n**Start here: Install a master meter on your water source and read it every morning at the same time.** If you don't already have one, this single action costs a few hundred dollars and immediately tells you how much water leaves your system each day. Without this baseline number, every other effort is guesswork.\n\n### Why Water Loss Matters in a Coastal Context\n\nCoastal towns face unique pressures: saltwater intrusion can degrade pipes, tourism spikes demand seasonally, and aging infrastructure often sits in corrosive marine air. Water loss isn't just wasted volume—it's wasted energy from pumping, treatment chemicals, and sometimes expensive desalination. Reducing losses by even 15% can defer capital spending on new sources.\n\n### Step-by-Step Approach\n\n**1. Establish your baseline.** Record total daily production for one full week. This is your Input Volume.\n\n**2. Measure consumption.** Sum all billed metered readings (residential, commercial, industrial). This is your B"
+      },
+      "logic": {
+        "pp_n": 95,
+        "pp_ms": 662.7,
+        "pp_ts": 143.36,
+        "tg_n": 220,
+        "tg_ms": 5694.2,
+        "tg_ts": 38.64,
+        "draft_n": 116,
+        "draft_acc": 103,
+        "acc_rate": 88.8,
+        "text": "# 五人值班安排问题\n\n## 答案\n\n共有 **2 种**可行安排：\n\n| 方案 | 周一 | 周二 | 周三 | 周四 | 周五 |\n|------|------|------|------|------|------|\n| **方案一** | 甲 | 乙 | 戊 | 丙 | 丁 |\n| **方案二** | 丁 | 甲 | 丙 | 乙 | 戊 |\n\n---\n\n## 完整枚举排除过程\n\n### 第一步：列出所有约束\n\n1. **甲比丙早两天**：丙 = 甲 + 2\n2. **乙比丁晚一天**：丁 = 乙 + 1\n3. **戊不在周一或周五**：戊 ∈ {周二, 周三, 周四}\n4. **丙不在周三**：丙 ≠ 3\n\n### 第二步：确定 (甲, 丙) 的可能取值\n\n由约束1，丙 = 甲 + 2，且甲、丙 ∈ {"
+      },
+      "doc": {
+        "pp_n": 2025,
+        "pp_ms": 3525.0,
+        "pp_ts": 574.46,
+        "tg_n": 220,
+        "tg_ms": 5835.9,
+        "tg_ts": 37.7,
+        "draft_n": 116,
+        "draft_acc": 102,
+        "acc_rate": 87.9,
+        "text": "# 青松站水文台账分析报告\n\n## 一、首尾期实际数字引用\n\n**第001期（台账起始期）：** 青松站降雨量35毫米，蓄水量406万立方米，南岸支渠用水17万立方米，闸门检修。\n\n**第055期（台账最后一期）：** 青松站降雨量23毫米，蓄水量300万立方米，南岸支渠用水23万立方米，渠道清淤。\n\n从首尾两期对比来看，降雨量由35毫米降至23毫米，减少了12毫米；蓄水量由406万立方米降至300万立方米，减少了106万立方米，降幅达26.1%；南岸支渠用水则由17万立方米增至23万立方米，增加了6万立方米，增幅约35.3%。首尾数据呈现出蓄水量显著下降而用水量上升的趋势，值得深入分析。\n\n## 二、按时间顺序的变化概括\n\n通览全部55期"
+      }
+    },
+    "combined_tg_ts": 36.22,
+    "combined_pp_ts": 398.25,
+    "doc_pp_ts": 574.46,
+    "tot_draft_n": 610,
+    "tot_draft_acc": 483,
+    "tot_acc_rate": 79.2,
+    "mem": {
+      "ad_ded_peak_mib": 15925.9,
+      "ad_shr_peak_mib": 453.1,
+      "proc_ded_peak_mib": 14763.5,
+      "proc_shr_peak_mib": 394.3,
+      "ws_peak_gib": 11.79,
+      "priv_peak_gib": 17.58,
+      "ram_avail_min_gib": 10.84
+    }
+  },
+  {
+    "label": "s2_r2",
+    "ncmoe": 23,
+    "ctk": "q8_0",
+    "ctv": "q8_0",
+    "n_max": 1,
+    "p_min": 0.0,
+    "temp": 0.0,
+    "idle": {
+      "idle_ded_mib": 1156.6,
+      "idle_shr_mib": 44.7
+    },
+    "cases": {
+      "code": {
+        "pp_n": 66,
+        "pp_ms": 544.3,
+        "pp_ts": 121.25,
+        "tg_n": 220,
+        "tg_ms": 5917.2,
+        "tg_ts": 37.18,
+        "draft_n": 114,
+        "draft_acc": 105,
+        "acc_rate": 92.1,
+        "text": "```python\n\"\"\"\n线程安全、有容量限制和过期时间的 LRU 缓存。\n\"\"\"\n\nfrom __future__ import annotations\n\nimport threading\nimport time\nfrom collections import OrderedDict\nfrom typing import Generic, Hashable, Optional, TypeVar\n\nK = TypeVar(\"K\", bound=Hashable)\nV = TypeVar(\"V\")\n\n\nclass _Entry(Generic[K, V]):\n    \"\"\"缓存条目，携带值和过期时间戳。\"\"\"\n\n    __slots__ = (\"value\", \"expire_at\")\n\n    def __init__(self, value: V, expire_at: Optional[float]) -> None:\n        self.value: V = value\n        self.expire_at: Optional[float] = expire_at  # None 表示永不过期\n\n    def is_expired(self, now: float) -> bool:\n        return self.expire_at is not None and now >= self.expire_at\n\n\nclass TTLCache(Generic[K, V]):\n    \"\"\"\n    线程安全的 LRU 缓存，支持：\n    - 最大"
+      },
+      "zh": {
+        "pp_n": 61,
+        "pp_ms": 536.3,
+        "pp_ts": 113.74,
+        "tg_n": 220,
+        "tg_ms": 6541.6,
+        "tg_ts": 33.63,
+        "draft_n": 134,
+        "draft_acc": 85,
+        "acc_rate": 63.4,
+        "text": "# 航天员为什么\"飘\"起来？\n\n## 先说结论\n\n航天员在空间站里飘浮，并不是因为\"没有重力\"，而是因为他们和空间站都在围绕地球做自由落体运动——只不过他们拥有足够大的水平速度，使得下落的方向不断被\"甩\"成弯曲的轨道，永远落不到地面上。这种状态叫做**持续自由落体**，也就是我们所说的失重。\n\n## 三个例子帮你理解\n\n**例子一：抛出的球**\n\n想象你站在操场上用力把一个球水平扔出去。球会划出一道弧线然后落地。如果你扔得更用力，球飞得更远，弧线更平缓。当速度大到一定程度（约每秒7.9公里），球下落4.9米的同时，地球表面也恰好\"弯\"下了4.9米——球永远在落，却永远落不到地面。这就是轨道。\n\n**例子二：下落的电梯**\n\n一部电梯的缆绳突然断了，电梯和里面的人都开始加速下坠。在落地前的那一瞬间，人会觉得自己的脚底"
+      },
+      "en": {
+        "pp_n": 68,
+        "pp_ms": 530.0,
+        "pp_ts": 128.3,
+        "tg_n": 220,
+        "tg_ms": 6393.3,
+        "tg_ts": 34.41,
+        "draft_n": 130,
+        "draft_acc": 88,
+        "acc_rate": 67.7,
+        "text": "## Measuring and Reducing Water Loss: A Practical Guide for Small Coastal Towns\n\n**Start here: Install a master meter on your water source and read it every morning at the same time.** If you don't already have one, this single action costs a few hundred dollars and immediately tells you how much water leaves your system each day. Without this baseline number, every other effort is guesswork.\n\n### Why Water Loss Matters in a Coastal Context\n\nCoastal towns face unique pressures: saltwater intrusion can degrade pipes, tourism spikes demand seasonally, and aging infrastructure often sits in corrosive marine air. Water loss isn't just wasted volume—it's wasted energy from pumping, treatment chemicals, and sometimes expensive desalination. Reducing losses by even 15% can defer capital spending on new sources.\n\n### Step-by-Step Approach\n\n**1. Establish your baseline.** Record total daily production for one full week. This is your Input Volume.\n\n**2. Measure consumption.** Sum all billed metered readings (residential, commercial, industrial). This is your B"
+      },
+      "logic": {
+        "pp_n": 95,
+        "pp_ms": 675.4,
+        "pp_ts": 140.65,
+        "tg_n": 220,
+        "tg_ms": 5692.3,
+        "tg_ts": 38.65,
+        "draft_n": 116,
+        "draft_acc": 103,
+        "acc_rate": 88.8,
+        "text": "# 五人值班安排问题\n\n## 答案\n\n共有 **2 种**可行安排：\n\n| 方案 | 周一 | 周二 | 周三 | 周四 | 周五 |\n|------|------|------|------|------|------|\n| **方案一** | 甲 | 乙 | 戊 | 丙 | 丁 |\n| **方案二** | 丁 | 甲 | 丙 | 乙 | 戊 |\n\n---\n\n## 完整枚举排除过程\n\n### 第一步：列出所有约束\n\n1. **甲比丙早两天**：丙 = 甲 + 2\n2. **乙比丁晚一天**：丁 = 乙 + 1\n3. **戊不在周一或周五**：戊 ∈ {周二, 周三, 周四}\n4. **丙不在周三**：丙 ≠ 3\n\n### 第二步：确定 (甲, 丙) 的可能取值\n\n由约束1，丙 = 甲 + 2，且甲、丙 ∈ {"
+      },
+      "doc": {
+        "pp_n": 2025,
+        "pp_ms": 3577.6,
+        "pp_ts": 566.03,
+        "tg_n": 220,
+        "tg_ms": 5831.3,
+        "tg_ts": 37.73,
+        "draft_n": 116,
+        "draft_acc": 102,
+        "acc_rate": 87.9,
+        "text": "# 青松站水文台账分析报告\n\n## 一、首尾期实际数字引用\n\n**第001期（台账起始期）：** 青松站降雨量35毫米，蓄水量406万立方米，南岸支渠用水17万立方米，闸门检修。\n\n**第055期（台账最后一期）：** 青松站降雨量23毫米，蓄水量300万立方米，南岸支渠用水23万立方米，渠道清淤。\n\n从首尾两期对比来看，降雨量由35毫米降至23毫米，减少了12毫米；蓄水量由406万立方米降至300万立方米，减少了106万立方米，降幅达26.1%；南岸支渠用水则由17万立方米增至23万立方米，增加了6万立方米，增幅约35.3%。首尾数据呈现出蓄水量显著下降而用水量上升的趋势，值得深入分析。\n\n## 二、按时间顺序的变化概括\n\n通览全部55期"
+      }
+    },
+    "combined_tg_ts": 36.21,
+    "combined_pp_ts": 394.8,
+    "doc_pp_ts": 566.03,
+    "tot_draft_n": 610,
+    "tot_draft_acc": 483,
+    "tot_acc_rate": 79.2,
+    "mem": {
+      "ad_ded_peak_mib": 15899.0,
+      "ad_shr_peak_mib": 439.0,
+      "proc_ded_peak_mib": 14746.5,
+      "proc_shr_peak_mib": 394.3,
+      "ws_peak_gib": 11.77,
+      "priv_peak_gib": 17.58,
+      "ram_avail_min_gib": 10.86
+    }
+  },
+  {
+    "label": "s1b_r2",
+    "ncmoe": 23,
+    "ctk": "q8_0",
+    "ctv": "q8_0",
+    "n_max": 1,
+    "p_min": 0.0,
+    "temp": 0.0,
+    "idle": {
+      "idle_ded_mib": 1158.7,
+      "idle_shr_mib": 44.7
+    },
+    "cases": {
+      "code": {
+        "pp_n": 66,
+        "pp_ms": 546.1,
+        "pp_ts": 120.85,
+        "tg_n": 220,
+        "tg_ms": 5915.4,
+        "tg_ts": 37.19,
+        "draft_n": 114,
+        "draft_acc": 105,
+        "acc_rate": 92.1,
+        "text": "```python\n\"\"\"\n线程安全、有容量限制和过期时间的 LRU 缓存。\n\"\"\"\n\nfrom __future__ import annotations\n\nimport threading\nimport time\nfrom collections import OrderedDict\nfrom typing import Generic, Hashable, Optional, TypeVar\n\nK = TypeVar(\"K\", bound=Hashable)\nV = TypeVar(\"V\")\n\n\nclass _Entry(Generic[K, V]):\n    \"\"\"缓存条目，携带值和过期时间戳。\"\"\"\n\n    __slots__ = (\"value\", \"expire_at\")\n\n    def __init__(self, value: V, expire_at: Optional[float]) -> None:\n        self.value: V = value\n        self.expire_at: Optional[float] = expire_at  # None 表示永不过期\n\n    def is_expired(self, now: float) -> bool:\n        return self.expire_at is not None and now >= self.expire_at\n\n\nclass TTLCache(Generic[K, V]):\n    \"\"\"\n    线程安全的 LRU 缓存，支持：\n    - 最大"
+      },
+      "zh": {
+        "pp_n": 61,
+        "pp_ms": 550.0,
+        "pp_ts": 110.9,
+        "tg_n": 220,
+        "tg_ms": 6506.8,
+        "tg_ts": 33.81,
+        "draft_n": 134,
+        "draft_acc": 85,
+        "acc_rate": 63.4,
+        "text": "# 航天员为什么\"飘\"起来？\n\n## 先说结论\n\n航天员在空间站里飘浮，并不是因为\"没有重力\"，而是因为他们和空间站都在围绕地球做自由落体运动——只不过他们拥有足够大的水平速度，使得下落的方向不断被\"甩\"成弯曲的轨道，永远落不到地面上。这种状态叫做**持续自由落体**，也就是我们所说的失重。\n\n## 三个例子帮你理解\n\n**例子一：抛出的球**\n\n想象你站在操场上用力把一个球水平扔出去。球会划出一道弧线然后落地。如果你扔得更用力，球飞得更远，弧线更平缓。当速度大到一定程度（约每秒7.9公里），球下落4.9米的同时，地球表面也恰好\"弯\"下了4.9米——球永远在落，却永远落不到地面。这就是轨道。\n\n**例子二：下落的电梯**\n\n一部电梯的缆绳突然断了，电梯和里面的人都开始加速下坠。在落地前的那一瞬间，人会觉得自己的脚底"
+      },
+      "en": {
+        "pp_n": 68,
+        "pp_ms": 518.1,
+        "pp_ts": 131.24,
+        "tg_n": 220,
+        "tg_ms": 6374.0,
+        "tg_ts": 34.52,
+        "draft_n": 130,
+        "draft_acc": 88,
+        "acc_rate": 67.7,
+        "text": "## Measuring and Reducing Water Loss: A Practical Guide for Small Coastal Towns\n\n**Start here: Install a master meter on your water source and read it every morning at the same time.** If you don't already have one, this single action costs a few hundred dollars and immediately tells you how much water leaves your system each day. Without this baseline number, every other effort is guesswork.\n\n### Why Water Loss Matters in a Coastal Context\n\nCoastal towns face unique pressures: saltwater intrusion can degrade pipes, tourism spikes demand seasonally, and aging infrastructure often sits in corrosive marine air. Water loss isn't just wasted volume—it's wasted energy from pumping, treatment chemicals, and sometimes expensive desalination. Reducing losses by even 15% can defer capital spending on new sources.\n\n### Step-by-Step Approach\n\n**1. Establish your baseline.** Record total daily production for one full week. This is your Input Volume.\n\n**2. Measure consumption.** Sum all billed metered readings (residential, commercial, industrial). This is your B"
+      },
+      "logic": {
+        "pp_n": 95,
+        "pp_ms": 676.4,
+        "pp_ts": 140.46,
+        "tg_n": 220,
+        "tg_ms": 5680.7,
+        "tg_ts": 38.73,
+        "draft_n": 116,
+        "draft_acc": 103,
+        "acc_rate": 88.8,
+        "text": "# 五人值班安排问题\n\n## 答案\n\n共有 **2 种**可行安排：\n\n| 方案 | 周一 | 周二 | 周三 | 周四 | 周五 |\n|------|------|------|------|------|------|\n| **方案一** | 甲 | 乙 | 戊 | 丙 | 丁 |\n| **方案二** | 丁 | 甲 | 丙 | 乙 | 戊 |\n\n---\n\n## 完整枚举排除过程\n\n### 第一步：列出所有约束\n\n1. **甲比丙早两天**：丙 = 甲 + 2\n2. **乙比丁晚一天**：丁 = 乙 + 1\n3. **戊不在周一或周五**：戊 ∈ {周二, 周三, 周四}\n4. **丙不在周三**：丙 ≠ 3\n\n### 第二步：确定 (甲, 丙) 的可能取值\n\n由约束1，丙 = 甲 + 2，且甲、丙 ∈ {"
+      },
+      "doc": {
+        "pp_n": 2025,
+        "pp_ms": 3527.6,
+        "pp_ts": 574.04,
+        "tg_n": 220,
+        "tg_ms": 5782.3,
+        "tg_ts": 38.05,
+        "draft_n": 116,
+        "draft_acc": 102,
+        "acc_rate": 87.9,
+        "text": "# 青松站水文台账分析报告\n\n## 一、首尾期实际数字引用\n\n**第001期（台账起始期）：** 青松站降雨量35毫米，蓄水量406万立方米，南岸支渠用水17万立方米，闸门检修。\n\n**第055期（台账最后一期）：** 青松站降雨量23毫米，蓄水量300万立方米，南岸支渠用水23万立方米，渠道清淤。\n\n从首尾两期对比来看，降雨量由35毫米降至23毫米，减少了12毫米；蓄水量由406万立方米降至300万立方米，减少了106万立方米，降幅达26.1%；南岸支渠用水则由17万立方米增至23万立方米，增加了6万立方米，增幅约35.3%。首尾数据呈现出蓄水量显著下降而用水量上升的趋势，值得深入分析。\n\n## 二、按时间顺序的变化概括\n\n通览全部55期"
+      }
+    },
+    "combined_tg_ts": 36.35,
+    "combined_pp_ts": 397.88,
+    "doc_pp_ts": 574.04,
+    "tot_draft_n": 610,
+    "tot_draft_acc": 483,
+    "tot_acc_rate": 79.2,
+    "mem": {
+      "ad_ded_peak_mib": 15881.2,
+      "ad_shr_peak_mib": 438.7,
+      "proc_ded_peak_mib": 14747.0,
+      "proc_shr_peak_mib": 394.3,
+      "ws_peak_gib": 11.77,
+      "priv_peak_gib": 17.58,
+      "ram_avail_min_gib": 10.95
+    }
+  }
+]

@@ -1,16 +1,18 @@
 """Fast 10s-per-case bisect for greedy logprob delta on short + vision."""
 import base64, hashlib, json, os, shutil, socket, subprocess, sys, time, urllib.request
 from pathlib import Path
-sys.path.insert(0, r"F:\LocalLLM\xmx-a770\validation")
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+sys.path.insert(0, str(REPO_ROOT / "evidence" / "llama-cpp" / "validation"))
 import greedy as G
 
-RUNTIME = Path(r"F:\LocalLLM\runtime-opt-vulkan")
+RUNTIME = Path(rf"{REPO_ROOT}\runtime-opt-vulkan")
 CPU_TARGET = RUNTIME / "ggml-cpu-zen4.dll"
-CPU_BASE = Path(r"F:\LocalLLM\cpu-zen5\baseline\ggml-cpu-zen4.dll")
-CPU_NEW = Path(r"F:\LocalLLM\llama.cpp-build-cpu\bin\ggml-cpu.dll")
-MODEL = Path(r"F:\LocalLLM\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf")
-MMPROJ = Path(r"F:\LocalLLM\models\mmproj-OpenUncensored_Qwen4-35B-A3B-Uncensored-f16.gguf")
-REF = json.loads(Path(r"F:\LocalLLM\cpu-zen5\logs\greedy_step5_base_nc22.json").read_text(encoding="utf-8"))
+CPU_BASE = Path(rf"{REPO_ROOT}\cpu-zen5\baseline\ggml-cpu-zen4.dll")
+CPU_NEW = Path(rf"{REPO_ROOT}\llama.cpp-build-cpu\bin\ggml-cpu.dll")
+MODEL = Path(rf"{REPO_ROOT}\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf")
+MMPROJ = Path(rf"{REPO_ROOT}\models\mmproj-OpenUncensored_Qwen4-35B-A3B-Uncensored-f16.gguf")
+REF = json.loads(Path(rf"{REPO_ROOT}\cpu-zen5\logs\greedy_step5_base_nc22.json").read_text(encoding="utf-8"))
 
 
 def probe(label, dll, extra_env=None, tb=12):

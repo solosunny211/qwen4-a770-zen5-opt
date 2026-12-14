@@ -33,10 +33,12 @@ def check_case(api, ref_api, label, tcode, k, m, n_exp, n_used, n_tok, is_down, 
     return ok
 
 
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
 def main():
-    runtime = Path(r"F:\LocalLLM\runtime-opt-vulkan")
-    new_dll = Path(r"F:\LocalLLM\llama.cpp-build-cpu\bin\ggml-cpu.dll")
-    ref_dll = Path(r"F:\LocalLLM\cpu-zen5\baseline\ggml-cpu-zen4.dll")
+    runtime = Path(rf"{REPO_ROOT}\runtime-opt-vulkan")
+    new_dll = Path(rf"{REPO_ROOT}\llama.cpp-build-cpu\bin\ggml-cpu.dll")
+    ref_dll = Path(rf"{REPO_ROOT}\cpu-zen5\baseline\ggml-cpu-zen4.dll")
     api = GGMLCpu(runtime, new_dll, 8)
     ref_api = GGMLCpu(runtime, ref_dll, 8)
 

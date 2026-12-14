@@ -12,6 +12,8 @@ from pathlib import Path
 import step5_3_vram_ab as S
 
 
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
 def main():
     d256 = ["-ctkd", "q8_0", "-ctvd", "q8_0", "--spec-draft-n-ubatch", "256"]
     pin8 = ["-C", "0x5555", "-Cb", "0x5555", "--poll", "50", "--poll-batch", "50"]
@@ -33,7 +35,7 @@ def main():
         shutil.copyfile(S.CPU_BASE, S.CPU_TARGET)
         print(f"Restored baseline DLL (sha={S.sha(S.CPU_TARGET)})", flush=True)
 
-    out_path = Path(r"F:\LocalLLM\cpu-zen5\logs\step5_5_final_ab.json")
+    out_path = Path(rf"{REPO_ROOT}\cpu-zen5\logs\step5_5_final_ab.json")
     out_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"Saved {out_path}", flush=True)
 

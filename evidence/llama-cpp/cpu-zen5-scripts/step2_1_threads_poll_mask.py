@@ -4,8 +4,12 @@ import os
 import subprocess
 import sys
 
-BENCH = r"F:\LocalLLM\runtime-opt-vulkan\llama-bench.exe"
-MODEL = r"F:\LocalLLM\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+BENCH = rf"{REPO_ROOT}\runtime-opt-vulkan\llama-bench.exe"
+MODEL = rf"{REPO_ROOT}\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
 
 def run_bench(extra_args, label):
     env = os.environ.copy()
@@ -59,7 +63,7 @@ def main():
     results["repack1_nohost0"] = run_bench(["-t", "8", "--repack", "1", "--no-host", "0", "-p", "64,512,2048", "-n", "128", "-r", "2"], "t=8 repack=1 no-host=0 (mmap)")
     results["repack1_nohost1"] = run_bench(["-t", "8", "--repack", "1", "--no-host", "1", "-p", "64,512,2048", "-n", "128", "-r", "2"], "t=8 repack=1 no-host=1 (CPU_REPACK)")
 
-    out_path = r"F:\LocalLLM\cpu-zen5\logs\step2_1_threads_poll_mask.json"
+    out_path = rf"{REPO_ROOT}\cpu-zen5\logs\step2_1_threads_poll_mask.json"
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
     print(f"\nSaved to {out_path}", flush=True)

@@ -4,8 +4,12 @@ import re
 import json
 import time
 
-BENCH = r"F:\LocalLLM\runtime-opt-vulkan\llama-bench.exe"
-MODEL = r"F:\LocalLLM\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+BENCH = rf"{REPO_ROOT}\runtime-opt-vulkan\llama-bench.exe"
+MODEL = rf"{REPO_ROOT}\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
 
 def run_bench(extra_args, env_overrides=None, label=""):
     env = os.environ.copy()
@@ -73,7 +77,7 @@ if __name__ == "__main__":
         results[f"nc{nc}_t8"] = r8
         print(f"ncmoe={nc:2d} (t8 ):", {k: f"{v['avg_ts']:.2f} ({v['avg_ns']/1e6:.1f}ms)" for k, v in (r8 or {}).items()})
 
-    out_path = r"F:\LocalLLM\cpu-zen5\logs\step1_cpu_breakdown.json"
+    out_path = rf"{REPO_ROOT}\cpu-zen5\logs\step1_cpu_breakdown.json"
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
     print(f"\nSaved to {out_path}")

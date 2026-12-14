@@ -15,9 +15,11 @@ import time
 import urllib.request
 import uuid
 
-SERVER = r"F:\LocalLLM\runtime-opt-vulkan\llama-server.exe"
-MODEL = r"F:\LocalLLM\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
-MMPROJ = r"F:\LocalLLM\models\mmproj-OpenUncensored_Qwen4-35B-A3B-Uncensored-f16.gguf"
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+SERVER = rf"{REPO_ROOT}\runtime-opt-vulkan\llama-server.exe"
+MODEL = rf"{REPO_ROOT}\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
+MMPROJ = rf"{REPO_ROOT}\models\mmproj-OpenUncensored_Qwen4-35B-A3B-Uncensored-f16.gguf"
 
 # ---- DXGI Adapter Budget & Process Memory Helpers ----
 class LUID(ctypes.Structure):
@@ -120,7 +122,7 @@ def get_proc_mem(pid):
 
 def build_med_prompt():
     # ~1,380 tokens realistic prose/code prompt
-    txt = Path(r"F:\LocalLLM\算子优化交接基线.md").read_text(encoding="utf-8")
+    txt = Path(rf"{REPO_ROOT}\reports\llama-cpp\算子优化交接基线.md").read_text(encoding="utf-8")
     return txt[:4200] + "\n\nPlease summarize the key optimization principles and hardware constraints described above in a structured technical report:\n"
 
 SHORT_PROMPT = "Explain the architectural differences between Zen 5 512-bit AVX-512 execution units and Zen 4 double-pumped 256-bit execution units, and how they affect quantized matrix multiplication throughput in detail:"
@@ -156,7 +158,7 @@ def run_server_case(label, ncmoe, moe_cache_mib, cpu_share, extra_args=None):
 
     idle_vram = query_a770_budget()
     idle_ctr = query_gpu_counters()
-    log_path = Path(rf"F:\LocalLLM\cpu-zen5\logs\srv_{label}.log")
+    log_path = Path(rf"{REPO_ROOT}\cpu-zen5\logs\srv_{label}.log")
 
     env = os.environ.copy()
     env["GGML_VK_FORCE_STREAM_K"] = "1"
@@ -303,7 +305,7 @@ def run_server_case(label, ncmoe, moe_cache_mib, cpu_share, extra_args=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--extra", nargs="*", default=[])
-    ap.add_argument("--out", default=r"F:\LocalLLM\cpu-zen5\logs\step2_3_moe_cache.json")
+    ap.add_argument("--out", default=rf"{REPO_ROOT}\cpu-zen5\logs\step2_3_moe_cache.json")
     args = ap.parse_args()
 
     # Sweep matrix:

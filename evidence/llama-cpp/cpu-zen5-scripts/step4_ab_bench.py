@@ -7,16 +7,18 @@ import shutil
 import subprocess
 import sys
 
-RUNTIME = Path(r"F:\LocalLLM\runtime-opt-vulkan")
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+RUNTIME = Path(rf"{REPO_ROOT}\runtime-opt-vulkan")
 CPU_TARGET = RUNTIME / "ggml-cpu-zen4.dll"
 VK_TARGET = RUNTIME / "ggml-vulkan.dll"
 
-CPU_BASE = Path(r"F:\LocalLLM\cpu-zen5\baseline\ggml-cpu-zen4.dll")
-CPU_NEW  = Path(r"F:\LocalLLM\llama.cpp-build-cpu\bin\ggml-cpu.dll")
-VK_BASE  = Path(r"F:\LocalLLM\cpu-zen5\baseline\ggml-vulkan.dll")
-VK_NEW   = Path(r"F:\LocalLLM\llama.cpp-build-vk\bin\ggml-vulkan.dll")
+CPU_BASE = Path(rf"{REPO_ROOT}\cpu-zen5\baseline\ggml-cpu-zen4.dll")
+CPU_NEW  = Path(rf"{REPO_ROOT}\llama.cpp-build-cpu\bin\ggml-cpu.dll")
+VK_BASE  = Path(rf"{REPO_ROOT}\cpu-zen5\baseline\ggml-vulkan.dll")
+VK_NEW   = Path(rf"{REPO_ROOT}\llama.cpp-build-vk\bin\ggml-vulkan.dll")
 
-MODEL = r"F:\LocalLLM\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
+MODEL = rf"{REPO_ROOT}\models\OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
 BENCH = str(RUNTIME / "llama-bench.exe")
 
 
@@ -75,7 +77,7 @@ def run_vk_perf_decode(label: str):
         "--lazy-mode", "on", "-t", "8", "-p", "0", "-n", "16", "-r", "1"
     ]
     p = subprocess.run(cmd, capture_output=True, text=True, cwd=str(RUNTIME), env=env, timeout=300)
-    out_log = Path(rf"F:\LocalLLM\cpu-zen5\logs\vk_perf_{label}.log")
+    out_log = Path(rf"{REPO_ROOT}\cpu-zen5\logs\vk_perf_{label}.log")
     out_log.write_text(p.stdout + "\n" + p.stderr, encoding="utf-8")
     # Count splits with MUL_MAT_Q vs total splits and lm_head timing
     text = p.stderr + "\n" + p.stdout
@@ -121,7 +123,7 @@ def main():
         set_bins(CPU_BASE, VK_BASE)
         print(f"Restored baseline DLLs (cpu={sha(CPU_TARGET)}, vk={sha(VK_TARGET)})", flush=True)
 
-    Path(r"F:\LocalLLM\cpu-zen5\logs\step4_ab_bench.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+    Path(rf"{REPO_ROOT}\cpu-zen5\logs\step4_ab_bench.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

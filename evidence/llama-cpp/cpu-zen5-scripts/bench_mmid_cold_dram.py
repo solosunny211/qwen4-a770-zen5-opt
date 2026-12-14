@@ -8,9 +8,11 @@ import statistics
 import time
 from bench_mmid_cpu import GGMLCpu, InitParams
 
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
 def main():
-    runtime = Path(r"F:\LocalLLM\runtime-opt-vulkan")
-    dll = Path(r"F:\LocalLLM\cpu-zen5\baseline\ggml-cpu-zen4.dll")
+    runtime = Path(rf"{REPO_ROOT}\runtime-opt-vulkan")
+    dll = Path(rf"{REPO_ROOT}\cpu-zen5\baseline\ggml-cpu-zen4.dll")
     api = GGMLCpu(runtime, dll, n_threads=8)
     print(f"Cold-DRAM Decode MUL_MAT_ID benchmark on {api.desc}")
 
@@ -100,7 +102,7 @@ def main():
                     api.free(ctx_r)
                     api.free(ctx_w)
 
-    Path(r"F:\LocalLLM\cpu-zen5\logs\mmid_cold_dram.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+    Path(rf"{REPO_ROOT}\cpu-zen5\logs\mmid_cold_dram.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
 
 if __name__ == "__main__":
     main()

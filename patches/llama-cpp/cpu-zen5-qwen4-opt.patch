@@ -1,8 +1,8 @@
 diff --git a/ggml/src/ggml-cpu/CMakeLists.txt b/ggml/src/ggml-cpu/CMakeLists.txt
-index 172789b..21b6e15 100644
+index 172789b..0adbbed 100644
 --- a/ggml/src/ggml-cpu/CMakeLists.txt
 +++ b/ggml/src/ggml-cpu/CMakeLists.txt
-@@ -297,9 +297,9 @@ function(ggml_add_cpu_backend_variant_impl tag_name)
+@@ -297,30 +297,36 @@ function(ggml_add_cpu_backend_variant_impl tag_name)
                  # AVX512 extensions, neither it defines the
                  # macros corresponding to the extensions.
                  # Do it manually.
@@ -10,12 +10,127 @@ index 172789b..21b6e15 100644
 +                list(APPEND ARCH_DEFINITIONS GGML_AVX512 GGML_AVX2 GGML_AVX GGML_SSE42 GGML_F16C GGML_FMA)
                  if (GGML_AVX512_VBMI)
 -                    list(APPEND ARCH_DEFINITIONS __AVX512VBMI__)
+-                    if (CMAKE_C_COMPILER_ID STREQUAL "Clang")
 +                    list(APPEND ARCH_DEFINITIONS __AVX512VBMI__ GGML_AVX512_VBMI)
-                     if (CMAKE_C_COMPILER_ID STREQUAL "Clang")
++                    if (CMAKE_C_COMPILER_ID MATCHES "^(Clang|IntelLLVM)$")
                          list(APPEND ARCH_FLAGS -mavx512vbmi)
                      endif()
+                 endif()
+                 if (GGML_AVX512_VNNI)
+                     list(APPEND ARCH_DEFINITIONS __AVX512VNNI__ GGML_AVX512_VNNI)
+-                    if (CMAKE_C_COMPILER_ID STREQUAL "Clang")
++                    if (CMAKE_C_COMPILER_ID MATCHES "^(Clang|IntelLLVM)$")
+                         list(APPEND ARCH_FLAGS -mavx512vnni)
+                     endif()
+                 endif()
+                 if (GGML_AVX512_BF16)
+                     list(APPEND ARCH_DEFINITIONS __AVX512BF16__ GGML_AVX512_BF16)
+-                    if (CMAKE_C_COMPILER_ID STREQUAL "Clang")
++                    if (CMAKE_C_COMPILER_ID MATCHES "^(Clang|IntelLLVM)$")
+                         list(APPEND ARCH_FLAGS -mavx512bf16)
+                     endif()
+                 endif()
+                 if (GGML_AMX_TILE)
+                     list(APPEND ARCH_DEFINITIONS __AMX_TILE__ GGML_AMX_TILE)
++                    if (CMAKE_C_COMPILER_ID MATCHES "^(Clang|IntelLLVM)$")
++                        list(APPEND ARCH_FLAGS -mamx-tile)
++                    endif()
+                 endif()
+                 if (GGML_AMX_INT8)
+                     list(APPEND ARCH_DEFINITIONS __AMX_INT8__ GGML_AMX_INT8)
++                    if (CMAKE_C_COMPILER_ID MATCHES "^(Clang|IntelLLVM)$")
++                        list(APPEND ARCH_FLAGS -mamx-int8)
++                    endif()
+                 endif()
+                 if (GGML_AMX_BF16)
+                     list(APPEND ARCH_DEFINITIONS __AMX_BF16__ GGML_AMX_BF16)
+diff --git a/ggml/src/ggml-cpu/arch/x86/cpu-feats.cpp b/ggml/src/ggml-cpu/arch/x86/cpu-feats.cpp
+index d775a03..b54e6fb 100644
+--- a/ggml/src/ggml-cpu/arch/x86/cpu-feats.cpp
++++ b/ggml/src/ggml-cpu/arch/x86/cpu-feats.cpp
+@@ -4,6 +4,8 @@
+ 
+ #ifdef _MSC_VER
+ #include <intrin.h>
++#else
++#include <immintrin.h>
+ #endif
+ 
+ #include <cstring>
+@@ -146,8 +148,10 @@ struct cpuid_x86 {
+             f_7_ebx = data[7][1];
+             f_7_ecx = data[7][2];
+             f_7_edx = data[7][3];
+-            cpuidex(cpui.data(), 7, 1);
+-            f_7_1_eax = cpui[0];
++            if (data[7][0] >= 1) {
++                cpuidex(cpui.data(), 7, 1);
++                f_7_1_eax = cpui[0];
++            }
+         }
+ 
+         // calling __cpuid with 0x80000000 as the function_id argument
+@@ -260,12 +264,38 @@ void test_x86_is() {
+ }
+ #endif
+ 
+-static int ggml_backend_cpu_x86_score() {
+-    // FIXME: this does not check for OS support
++#if defined(GGML_AVX) || defined(GGML_AVX2) || defined(GGML_AVX_VNNI) || defined(GGML_FMA) || defined(GGML_F16C) || \
++    defined(GGML_AVX512) || defined(GGML_AVX512_VBMI) || defined(GGML_AVX512_BF16) || defined(GGML_AVX512_VNNI) || \
++    defined(GGML_AMX_TILE) || defined(GGML_AMX_INT8) || defined(GGML_AMX_BF16)
++#define GGML_X86_NEEDS_XSAVE
++// Keep the score object at the baseline ISA. Call only after checking OSXSAVE.
++#if defined(__GNUC__) || defined(__clang__)
++__attribute__((target("xsave")))
++#endif
++static unsigned long long ggml_x86_xcr0() {
++    return _xgetbv(0);
++}
++#endif
+ 
++static int ggml_backend_cpu_x86_score() {
+     int score = 1;
+     cpuid_x86 is;
+ 
++#ifdef GGML_X86_NEEDS_XSAVE
++    if (!is.XSAVE() || !is.OSXSAVE() || !is.AVX()) { return 0; }
++    const auto xcr0 = ggml_x86_xcr0();
++    if ((xcr0 & 0x6) != 0x6) { return 0; } // XMM and YMM
++#if defined(GGML_AVX512) || defined(GGML_AVX512_VBMI) || defined(GGML_AVX512_BF16) || defined(GGML_AVX512_VNNI)
++    if ((xcr0 & 0xE6) != 0xE6) { return 0; } // Opmask and ZMM
++#endif
++#if defined(GGML_AMX_TILE) || defined(GGML_AMX_INT8) || defined(GGML_AMX_BF16)
++    if (!is.AMX_TILE() || (xcr0 & 0x60000) != 0x60000) { return 0; } // Tile config and data
++#ifdef GGML_AMX_BF16
++    if (!is.AMX_BF16()) { return 0; }
++#endif
++#endif
++#endif
++
+ #ifdef GGML_FMA
+     if (!is.FMA()) { return 0; }
+     score += 1;
+@@ -295,6 +325,8 @@ static int ggml_backend_cpu_x86_score() {
+     score += 1<<6;
+ #endif
+ #ifdef GGML_AVX512
++    // The x86 kernels also use SSSE3 and BMI1 (including BLSR).
++    if (!is.SSSE3() || !is.BMI1()) { return 0; }
+     if (!is.AVX512F()) { return 0; }
+     if (!is.AVX512CD()) { return 0; }
+     if (!is.AVX512VL()) { return 0; }
+@@ -315,7 +347,7 @@ static int ggml_backend_cpu_x86_score() {
+     score += 1<<10;
+ #endif
+ #ifdef GGML_AMX_INT8
+-    if (!is.AMX_INT8()) { return 0; }
++    if (!is.AMX_INT8() || !is.POPCNT()) { return 0; }
+     score += 1<<11;
+ #endif
+ 
 diff --git a/ggml/src/ggml-cpu/arch/x86/quants.c b/ggml/src/ggml-cpu/arch/x86/quants.c
-index 72a7519..3a0e225 100644
+index 72a7519..0b18043 100644
 --- a/ggml/src/ggml-cpu/arch/x86/quants.c
 +++ b/ggml/src/ggml-cpu/arch/x86/quants.c
 @@ -501,9 +501,73 @@ void quantize_row_q8_1(const float * GGML_RESTRICT x, void * GGML_RESTRICT vy, i
@@ -95,12 +210,31 @@ index 72a7519..3a0e225 100644
  }
  
  //===================================== Dot products =================================
-@@ -2183,7 +2247,75 @@ void ggml_vec_dot_q4_K_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const voi
+@@ -2164,6 +2228,18 @@ void ggml_vec_dot_q3_K_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const voi
+ #endif
+ }
+ 
++#ifdef GGML_AVX512_DOT_U6
++static inline __m512i mm512_dpbusd_u6_epi32(__m512i acc, __m512i u8, __m512i s8) {
++#ifdef __AVX512VNNI__
++    return _mm512_dpbusd_epi32(acc, u8, s8);
++#else
++    // Q4_K and Q6_K only. Each pair is bounded by 2 * 63 * 128 = 16128.
++    const __m512i ones16 = _mm512_set1_epi16(1);
++    return _mm512_add_epi32(acc, _mm512_madd_epi16(_mm512_maddubs_epi16(u8, s8), ones16));
++#endif
++}
++#endif
++
+ void ggml_vec_dot_q4_K_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc) {
+     assert(n % QK_K == 0);
+     assert(nrc == 1);
+@@ -2183,7 +2259,75 @@ void ggml_vec_dot_q4_K_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const voi
  
      uint32_t utmp[4];
  
 -#if defined __AVX2__
-+#if defined(__AVX512VNNI__) && defined(__AVX512VL__) && defined(__AVX512DQ__) && defined(__AVX512BW__)
++#ifdef GGML_AVX512_DOT_U6
 +
 +    const __m512i m0f    = _mm512_set1_epi8(0x0F);
 +    const __m512i mf0    = _mm512_set1_epi8((int8_t) 0xF0);
@@ -145,10 +279,10 @@ index 72a7519..3a0e225 100644
 +        const __m512i q2  = _mm512_shuffle_i64x2(lo1, hi1, 0x44);
 +        const __m512i q3  = _mm512_shuffle_i64x2(lo1, hi1, 0xEE);
 +
-+        const __m512i p0 = _mm512_dpbusd_epi32(zero, q0, _mm512_loadu_si512((const __m512i *) (y[i].qs +   0)));
-+        const __m512i p1 = _mm512_dpbusd_epi32(zero, q1, _mm512_loadu_si512((const __m512i *) (y[i].qs +  64)));
-+        const __m512i p2 = _mm512_dpbusd_epi32(zero, q2, _mm512_loadu_si512((const __m512i *) (y[i].qs + 128)));
-+        const __m512i p3 = _mm512_dpbusd_epi32(zero, q3, _mm512_loadu_si512((const __m512i *) (y[i].qs + 192)));
++        const __m512i p0 = mm512_dpbusd_u6_epi32(zero, q0, _mm512_loadu_si512((const __m512i *) (y[i].qs +   0)));
++        const __m512i p1 = mm512_dpbusd_u6_epi32(zero, q1, _mm512_loadu_si512((const __m512i *) (y[i].qs +  64)));
++        const __m512i p2 = mm512_dpbusd_u6_epi32(zero, q2, _mm512_loadu_si512((const __m512i *) (y[i].qs + 128)));
++        const __m512i p3 = mm512_dpbusd_u6_epi32(zero, q3, _mm512_loadu_si512((const __m512i *) (y[i].qs + 192)));
 +
 +        const __m512i s01 = _mm512_permutexvar_epi32(idx_01, sc8);
 +        const __m512i s23 = _mm512_permutexvar_epi32(idx_23, sc8);
@@ -172,12 +306,12 @@ index 72a7519..3a0e225 100644
  
      const __m256i m4 = _mm256_set1_epi8(0xF);
  
-@@ -2565,7 +2697,66 @@ void ggml_vec_dot_q6_K_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const voi
+@@ -2565,7 +2709,66 @@ void ggml_vec_dot_q6_K_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const voi
  
      const int nb = n / QK_K;
  
 -#if defined __AVX2__
-+#if defined(__AVX512VNNI__) && defined(__AVX512VL__) && defined(__AVX512DQ__) && defined(__AVX512BW__)
++#ifdef GGML_AVX512_DOT_U6
 +
 +    const __m512i m0f  = _mm512_set1_epi8(0x0F);
 +    const __m512i mf0  = _mm512_set1_epi8((int8_t) 0xF0);
@@ -217,10 +351,10 @@ index 72a7519..3a0e225 100644
 +            _mm512_inserti64x4(_mm512_castsi256_si512(_mm256_and_si256(qh1, m30)),
 +                               _mm256_and_si256(_mm256_srli_epi32(qh1, 2), m30), 1));
 +
-+        const __m512i p0 = _mm512_dpbusd_epi32(zero, q0, _mm512_loadu_si512((const __m512i *) (y[i].qs +   0)));
-+        const __m512i p1 = _mm512_dpbusd_epi32(zero, q1, _mm512_loadu_si512((const __m512i *) (y[i].qs +  64)));
-+        const __m512i p2 = _mm512_dpbusd_epi32(zero, q2, _mm512_loadu_si512((const __m512i *) (y[i].qs + 128)));
-+        const __m512i p3 = _mm512_dpbusd_epi32(zero, q3, _mm512_loadu_si512((const __m512i *) (y[i].qs + 192)));
++        const __m512i p0 = mm512_dpbusd_u6_epi32(zero, q0, _mm512_loadu_si512((const __m512i *) (y[i].qs +   0)));
++        const __m512i p1 = mm512_dpbusd_u6_epi32(zero, q1, _mm512_loadu_si512((const __m512i *) (y[i].qs +  64)));
++        const __m512i p2 = mm512_dpbusd_u6_epi32(zero, q2, _mm512_loadu_si512((const __m512i *) (y[i].qs + 128)));
++        const __m512i p3 = mm512_dpbusd_u6_epi32(zero, q3, _mm512_loadu_si512((const __m512i *) (y[i].qs + 192)));
 +
 +        const __m512i sumi512 = _mm512_add_epi32(
 +            _mm512_add_epi32(_mm512_mullo_epi32(p0, _mm512_permutexvar_epi32(idx0, sc16)),
@@ -240,13 +374,13 @@ index 72a7519..3a0e225 100644
  
      const __m256i m3 = _mm256_set1_epi8(3);
      const __m256i m15 = _mm256_set1_epi8(15);
-@@ -2749,6 +2940,379 @@ void ggml_vec_dot_q6_K_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const voi
+@@ -2749,6 +2952,379 @@ void ggml_vec_dot_q6_K_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const voi
  #endif
  }
  
-+#if defined(__AVX512VNNI__) && defined(__AVX512VL__) && defined(__AVX512DQ__) && defined(__AVX512BW__)
++#ifdef GGML_AVX512_DOT_U6
 +
-+// Multi-column (nc = 1..4) AVX-512 VNNI Q4_K x Q8_K row-panel dot product.
++// Multi-column (nc = 1..4) AVX-512 Q4_K x Q8_K row-panel dot product.
 +// Unpacks each Q4_K weight block ONCE and dots against nc L1D-hot Q8_K activation vectors.
 +// For nc == 1, unrolls 2 weight rows per iteration to share y loads and double ILP.
 +void ggml_vec_dot_q4_K_q8_K_nc(
@@ -303,10 +437,10 @@ index 72a7519..3a0e225 100644
 +        const __m256i q8sums_c = _mm256_loadu_si256((const __m256i *) (YBP)->bsums); \
 +        const __m128i q8s_c    = _mm_hadd_epi16(_mm256_castsi256_si128(q8sums_c), _mm256_extracti128_si256(q8sums_c, 1)); \
 +        ACCM = _mm_fmadd_ps(_mm_set1_ps(yd_c * dmin_x), _mm_cvtepi32_ps(_mm_madd_epi16(mins_i16, q8s_c)), ACCM); \
-+        const __m512i p0 = _mm512_dpbusd_epi32(zero, q0, _mm512_loadu_si512((const __m512i *) ((YBP)->qs +   0))); \
-+        const __m512i p1 = _mm512_dpbusd_epi32(zero, q1, _mm512_loadu_si512((const __m512i *) ((YBP)->qs +  64))); \
-+        const __m512i p2 = _mm512_dpbusd_epi32(zero, q2, _mm512_loadu_si512((const __m512i *) ((YBP)->qs + 128))); \
-+        const __m512i p3 = _mm512_dpbusd_epi32(zero, q3, _mm512_loadu_si512((const __m512i *) ((YBP)->qs + 192))); \
++        const __m512i p0 = mm512_dpbusd_u6_epi32(zero, q0, _mm512_loadu_si512((const __m512i *) ((YBP)->qs +   0))); \
++        const __m512i p1 = mm512_dpbusd_u6_epi32(zero, q1, _mm512_loadu_si512((const __m512i *) ((YBP)->qs +  64))); \
++        const __m512i p2 = mm512_dpbusd_u6_epi32(zero, q2, _mm512_loadu_si512((const __m512i *) ((YBP)->qs + 128))); \
++        const __m512i p3 = mm512_dpbusd_u6_epi32(zero, q3, _mm512_loadu_si512((const __m512i *) ((YBP)->qs + 192))); \
 +        const __m512i sumi512 = _mm512_add_epi32( \
 +            _mm512_add_epi32(_mm512_mullo_epi32(p0, s01), _mm512_mullo_epi32(p1, s23)), \
 +            _mm512_add_epi32(_mm512_mullo_epi32(p2, s45), _mm512_mullo_epi32(p3, s67))); \
@@ -338,10 +472,10 @@ index 72a7519..3a0e225 100644
 +                    Q4K_UNPACK_BLK(xb0, d_x, dmin_x, q0, q1, q2, q3, s01, s23, s45, s67, mins_i16);
 +                    accm0 = _mm_fmadd_ps(_mm_set1_ps(yd * dmin_x), _mm_cvtepi32_ps(_mm_madd_epi16(mins_i16, q8s)), accm0);
 +                    const __m512i sumi512 = _mm512_add_epi32(
-+                        _mm512_add_epi32(_mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q0, yv0), s01),
-+                                         _mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q1, yv1), s23)),
-+                        _mm512_add_epi32(_mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q2, yv2), s45),
-+                                         _mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q3, yv3), s67)));
++                        _mm512_add_epi32(_mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q0, yv0), s01),
++                                         _mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q1, yv1), s23)),
++                        _mm512_add_epi32(_mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q2, yv2), s45),
++                                         _mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q3, yv3), s67)));
 +                    const __m256i sumi = _mm256_add_epi32(_mm512_castsi512_si256(sumi512), _mm512_extracti64x4_epi64(sumi512, 1));
 +                    acc0 = _mm256_fmadd_ps(_mm256_set1_ps(yd * d_x), _mm256_cvtepi32_ps(sumi), acc0);
 +                }
@@ -350,10 +484,10 @@ index 72a7519..3a0e225 100644
 +                    Q4K_UNPACK_BLK(xb1, d_x, dmin_x, q0, q1, q2, q3, s01, s23, s45, s67, mins_i16);
 +                    accm1 = _mm_fmadd_ps(_mm_set1_ps(yd * dmin_x), _mm_cvtepi32_ps(_mm_madd_epi16(mins_i16, q8s)), accm1);
 +                    const __m512i sumi512 = _mm512_add_epi32(
-+                        _mm512_add_epi32(_mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q0, yv0), s01),
-+                                         _mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q1, yv1), s23)),
-+                        _mm512_add_epi32(_mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q2, yv2), s45),
-+                                         _mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q3, yv3), s67)));
++                        _mm512_add_epi32(_mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q0, yv0), s01),
++                                         _mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q1, yv1), s23)),
++                        _mm512_add_epi32(_mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q2, yv2), s45),
++                                         _mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q3, yv3), s67)));
 +                    const __m256i sumi = _mm256_add_epi32(_mm512_castsi512_si256(sumi512), _mm512_extracti64x4_epi64(sumi512, 1));
 +                    acc1 = _mm256_fmadd_ps(_mm256_set1_ps(yd * d_x), _mm256_cvtepi32_ps(sumi), acc1);
 +                }
@@ -436,7 +570,7 @@ index 72a7519..3a0e225 100644
 +#undef Q4K_HSUM
 +}
 +
-+// Multi-column (nc = 1..4) AVX-512 VNNI Q6_K x Q8_K row-panel dot product (bit-exact with AVX2 accumulation order).
++// Multi-column (nc = 1..4) AVX-512 Q6_K x Q8_K row-panel dot product (bit-exact with AVX2 accumulation order).
 +void ggml_vec_dot_q6_K_q8_K_nc(
 +        int n, int n_rows, int nc,
 +        float * const * dst_cols, int64_t row_off,
@@ -484,10 +618,10 @@ index 72a7519..3a0e225 100644
 +#define Q6K_DOT_COL(YBP, ACC) do { \
 +        const __m256i q8sums_c = _mm256_loadu_si256((const __m256i *) (YBP)->bsums); \
 +        const __m256i q8sclsub = _mm256_slli_epi32(_mm256_madd_epi16(q8sums_c, sc_i16), 5); \
-+        const __m512i p0 = _mm512_dpbusd_epi32(zero, q0, _mm512_loadu_si512((const __m512i *) ((YBP)->qs +   0))); \
-+        const __m512i p1 = _mm512_dpbusd_epi32(zero, q1, _mm512_loadu_si512((const __m512i *) ((YBP)->qs +  64))); \
-+        const __m512i p2 = _mm512_dpbusd_epi32(zero, q2, _mm512_loadu_si512((const __m512i *) ((YBP)->qs + 128))); \
-+        const __m512i p3 = _mm512_dpbusd_epi32(zero, q3, _mm512_loadu_si512((const __m512i *) ((YBP)->qs + 192))); \
++        const __m512i p0 = mm512_dpbusd_u6_epi32(zero, q0, _mm512_loadu_si512((const __m512i *) ((YBP)->qs +   0))); \
++        const __m512i p1 = mm512_dpbusd_u6_epi32(zero, q1, _mm512_loadu_si512((const __m512i *) ((YBP)->qs +  64))); \
++        const __m512i p2 = mm512_dpbusd_u6_epi32(zero, q2, _mm512_loadu_si512((const __m512i *) ((YBP)->qs + 128))); \
++        const __m512i p3 = mm512_dpbusd_u6_epi32(zero, q3, _mm512_loadu_si512((const __m512i *) ((YBP)->qs + 192))); \
 +        const __m512i sumi512 = _mm512_add_epi32( \
 +            _mm512_add_epi32(_mm512_mullo_epi32(p0, s0), _mm512_mullo_epi32(p1, s1)), \
 +            _mm512_add_epi32(_mm512_mullo_epi32(p2, s2), _mm512_mullo_epi32(p3, s3))); \
@@ -517,10 +651,10 @@ index 72a7519..3a0e225 100644
 +                    Q6K_UNPACK_BLK(xb0, d_x, q0, q1, q2, q3, sc_i16, s0, s1, s2, s3);
 +                    const __m256i q8sclsub = _mm256_slli_epi32(_mm256_madd_epi16(q8sums, sc_i16), 5);
 +                    const __m512i sumi512 = _mm512_add_epi32(
-+                        _mm512_add_epi32(_mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q0, yv0), s0),
-+                                         _mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q1, yv1), s1)),
-+                        _mm512_add_epi32(_mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q2, yv2), s2),
-+                                         _mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q3, yv3), s3)));
++                        _mm512_add_epi32(_mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q0, yv0), s0),
++                                         _mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q1, yv1), s1)),
++                        _mm512_add_epi32(_mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q2, yv2), s2),
++                                         _mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q3, yv3), s3)));
 +                    const __m256i sumi = _mm256_sub_epi32(
 +                        _mm256_add_epi32(_mm512_castsi512_si256(sumi512), _mm512_extracti64x4_epi64(sumi512, 1)),
 +                        q8sclsub);
@@ -531,10 +665,10 @@ index 72a7519..3a0e225 100644
 +                    Q6K_UNPACK_BLK(xb1, d_x, q0, q1, q2, q3, sc_i16, s0, s1, s2, s3);
 +                    const __m256i q8sclsub = _mm256_slli_epi32(_mm256_madd_epi16(q8sums, sc_i16), 5);
 +                    const __m512i sumi512 = _mm512_add_epi32(
-+                        _mm512_add_epi32(_mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q0, yv0), s0),
-+                                         _mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q1, yv1), s1)),
-+                        _mm512_add_epi32(_mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q2, yv2), s2),
-+                                         _mm512_mullo_epi32(_mm512_dpbusd_epi32(zero, q3, yv3), s3)));
++                        _mm512_add_epi32(_mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q0, yv0), s0),
++                                         _mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q1, yv1), s1)),
++                        _mm512_add_epi32(_mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q2, yv2), s2),
++                                         _mm512_mullo_epi32(mm512_dpbusd_u6_epi32(zero, q3, yv3), s3)));
 +                    const __m256i sumi = _mm256_sub_epi32(
 +                        _mm256_add_epi32(_mm512_castsi512_si256(sumi512), _mm512_extracti64x4_epi64(sumi512, 1)),
 +                        q8sclsub);
@@ -615,20 +749,20 @@ index 72a7519..3a0e225 100644
 +#undef Q6K_DOT_COL
 +}
 +
-+#endif // __AVX512VNNI__ && __AVX512VL__ && __AVX512DQ__ && __AVX512BW__
++#endif // GGML_AVX512_DOT_U6
 +
  #if defined (__AVX__) || defined (__AVX2__)
  static const int8_t keven_signs_q2xs[1024] = {
       1,  1,  1,  1,  1,  1,  1,  1, -1,  1,  1,  1,  1,  1,  1, -1,  1, -1,  1,  1,  1,  1,  1, -1, -1, -1,  1,  1,  1,  1,  1,  1,
 diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
-index 56943f0..dbedf80 100644
+index 56943f0..f7f32f9 100644
 --- a/ggml/src/ggml-cpu/ggml-cpu.c
 +++ b/ggml/src/ggml-cpu/ggml-cpu.c
 @@ -1595,6 +1595,36 @@ static void ggml_compute_forward_mul_mat_id_one_chunk(
      ggml_vec_dot_t const vec_dot      = type_traits_cpu[type].vec_dot;
      enum ggml_type const vec_dot_type = type_traits_cpu[type].vec_dot_type;
  
-+#if defined(__AVX512VNNI__) && defined(__AVX512VL__) && defined(__AVX512DQ__) && defined(__AVX512BW__)
++#ifdef GGML_AVX512_DOT_U6
 +    if ((type == GGML_TYPE_Q4_K || type == GGML_TYPE_Q6_K) && ir0_start < ir0_end && ir1_start < ir1_end) {
 +        const int n_rows = (int) (ir0_end - ir0_start);
 +        const char * vx = src0_cur + ir0_start * nb01;
@@ -924,14 +1058,15 @@ index 256ffa4..710596f 100644
  #endif
  #endif
 diff --git a/ggml/src/ggml-cpu/quants.h b/ggml/src/ggml-cpu/quants.h
-index 2459b76..3c11d44 100644
+index 2459b76..9ca64fa 100644
 --- a/ggml/src/ggml-cpu/quants.h
 +++ b/ggml/src/ggml-cpu/quants.h
-@@ -57,6 +57,11 @@ void ggml_vec_dot_q4_K_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const voi
+@@ -57,6 +57,12 @@ void ggml_vec_dot_q4_K_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const voi
  void ggml_vec_dot_q5_K_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc);
  void ggml_vec_dot_q6_K_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc);
  
-+#if defined(__AVX512VNNI__) && defined(__AVX512VL__) && defined(__AVX512DQ__) && defined(__AVX512BW__)
++#if defined(__AVX512F__) && defined(__AVX512BW__) && defined(__AVX512DQ__) && defined(__AVX512VL__)
++#define GGML_AVX512_DOT_U6
 +void ggml_vec_dot_q4_K_q8_K_nc(int n, int n_rows, int nc, float * const * dst_cols, int64_t row_off, const void * vx, size_t nb01, const void * const * vy_cols);
 +void ggml_vec_dot_q6_K_q8_K_nc(int n, int n_rows, int nc, float * const * dst_cols, int64_t row_off, const void * vx, size_t nb01, const void * const * vy_cols);
 +#endif
@@ -940,7 +1075,7 @@ index 2459b76..3c11d44 100644
  void ggml_vec_dot_tq2_0_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc);
  
 diff --git a/ggml/src/ggml-cpu/tiled/tiled-kernel.cpp b/ggml/src/ggml-cpu/tiled/tiled-kernel.cpp
-index 5819ac0..12986ce 100644
+index 5819ac0..1bcfda8 100644
 --- a/ggml/src/ggml-cpu/tiled/tiled-kernel.cpp
 +++ b/ggml/src/ggml-cpu/tiled/tiled-kernel.cpp
 @@ -82,15 +82,23 @@ static void tiled_run_microtile_scalar(const tiled_tile_src0 & src0, const tiled
@@ -1215,6 +1350,26 @@ index 5819ac0..12986ce 100644
  }
  
  // 16x16 microtile as two explicit 8x16 band passes
+@@ -375,8 +457,8 @@ static void tiled_run_microtile_avx2(const tiled_tile_src0 & src0, const tiled_t
+             __m256 res_vec = _mm256_mul_ps(_mm256_set1_ps(d0), _mm256_cvtepi32_ps(s1_vec));
+ 
+             if constexpr (HAS_MIN) {
+-#if defined(__FMA__)
+-                // FMA3 implementation: res_vec = res_vec - (dmin0 * s2)
++#if defined(__FMA__) || defined(__AVX512F__)
++                // Match the VNNI epilogue even when MSVC omits __FMA__.
+                 res_vec = _mm256_fnmadd_ps(_mm256_set1_ps(dmin0), _mm256_cvtepi32_ps(s2), res_vec);
+ #else
+                 // Non-FMA fallback
+@@ -387,7 +469,7 @@ static void tiled_run_microtile_avx2(const tiled_tile_src0 & src0, const tiled_t
+             float * buf_ptr = &buf[ar * buf_stride + j0 + g];
+             __m256 current_buf = _mm256_loadu_ps(buf_ptr);
+ 
+-#if defined(__FMA__)
++#if defined(__FMA__) && !defined(__AVX512F__)
+             // FMA3 accumulation: current_buf + (res_vec * src1_d_vec)
+             __m256 updated_buf = _mm256_fmadd_ps(res_vec, src1_d_vec, current_buf);
+ #else
 @@ -576,63 +658,74 @@ void tiled_repack_src1(tiled_tile_src1 * src1, int row0, int num_k, bool bias) {
      uint8_t * base = (uint8_t *) src1->q + row0 * row_stride;
      for (int t = 0; t < n_tiles; t++) {

@@ -133,10 +133,12 @@ class GGMLCpu:
             self.free(ctx)
 
 
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--runtime", type=Path, default=Path(r"F:\LocalLLM\runtime-opt-vulkan"))
-    ap.add_argument("--dll", type=Path, default=Path(r"F:\LocalLLM\cpu-zen5\baseline\ggml-cpu-zen4.dll"))
+    ap.add_argument("--runtime", type=Path, default=Path(rf"{REPO_ROOT}\runtime-opt-vulkan"))
+    ap.add_argument("--dll", type=Path, default=Path(rf"{REPO_ROOT}\cpu-zen5\baseline\ggml-cpu-zen4.dll"))
     ap.add_argument("--ref-dll", type=Path, default=None)
     ap.add_argument("--repack", action="store_true")
     ap.add_argument("--threads", type=int, default=8)

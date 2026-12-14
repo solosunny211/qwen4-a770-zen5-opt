@@ -23,10 +23,12 @@ from step2_3_moe_cache_server import (
     query_gpu_counters, get_proc_mem,
 )
 
-RUNTIME = Path(r"F:\LocalLLM\runtime-opt-vulkan")
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+RUNTIME = Path(rf"{REPO_ROOT}\runtime-opt-vulkan")
 CPU_TARGET = RUNTIME / "ggml-cpu-zen4.dll"
-CPU_BASE = Path(r"F:\LocalLLM\cpu-zen5\baseline\ggml-cpu-zen4.dll")
-CPU_NEW = Path(r"F:\LocalLLM\llama.cpp-build-cpu\bin\ggml-cpu.dll")
+CPU_BASE = Path(rf"{REPO_ROOT}\cpu-zen5\baseline\ggml-cpu-zen4.dll")
+CPU_NEW = Path(rf"{REPO_ROOT}\llama.cpp-build-cpu\bin\ggml-cpu.dll")
 
 
 def sha(p: Path) -> str:
@@ -58,7 +60,7 @@ def run_server_case(label: str, cpu_dll: Path, ncmoe: int, tb: int, extra_args: 
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
 
-    log_path = Path(rf"F:\LocalLLM\cpu-zen5\logs\srv52_{label}.log")
+    log_path = Path(rf"{REPO_ROOT}\cpu-zen5\logs\srv52_{label}.log")
     env = os.environ.copy()
     env["GGML_VK_FORCE_STREAM_K"] = "1"
 
@@ -230,7 +232,7 @@ def main():
         shutil.copyfile(CPU_BASE, CPU_TARGET)
         print(f"Restored baseline DLL (sha={sha(CPU_TARGET)})", flush=True)
 
-    out_path = Path(r"F:\LocalLLM\cpu-zen5\logs\step5_2_server_ab.json")
+    out_path = Path(rf"{REPO_ROOT}\cpu-zen5\logs\step5_2_server_ab.json")
     out_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"Saved {out_path}", flush=True)
 
