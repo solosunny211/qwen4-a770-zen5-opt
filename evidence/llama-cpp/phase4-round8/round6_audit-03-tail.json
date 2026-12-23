@@ -1,0 +1,395 @@
+{
+  "schema_version": "round6-tail-audit-v1",
+  "agent": "03",
+  "mode": "offline_read_only_audit",
+  "hardware_and_config_constraints": {
+    "cpu": "AMD Ryzen 7 9700X (8C/16T, n_threads=14, 2 logical threads reserved for desktop)",
+    "gpu": "Intel Arc A770 16 GB (Vulkan0, R6-A decode 100% on Q1 compute queue, R6-B fused next-layer prefetch)",
+    "model": "OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf (40 trunk layers + 1 MTP layer L40, 256 experts / top-8 + 1 shared, vocab=248320, hc=4, n_embd=2048, n_embd_out=8192)",
+    "preserved_invariants": [
+      "GGUF compatibility",
+      "MTP=1 single draft",
+      "dual Q8_0 KV cache + Flash Attention",
+      "0 or low extra VRAM budget",
+      "explicit accounting of bit-exact full-vocab logits impact"
+    ]
+  },
+  "read_only_inputs_audited": {
+    "source_files": [
+      "F:/LocalLLM/llama.cpp-src/src/llama-context.cpp",
+      "F:/LocalLLM/llama.cpp-src/common/speculative.cpp",
+      "F:/LocalLLM/llama.cpp-src/tools/server/server-context.cpp",
+      "F:/LocalLLM/llama.cpp-src/src/models/qwen4exp.cpp",
+      "F:/LocalLLM/phase4/00-coordinator/phase11/round6/engine/src/ggml/src/ggml-backend.cpp",
+      "F:/LocalLLM/phase4/00-coordinator/phase11/round6/engine/src/ggml/src/ggml-vulkan/ggml-vulkan.cpp"
+    ],
+    "measured_logs_and_timelines": [
+      "F:/LocalLLM/phase4/02-vulkan-scheduler/phase9/results/representative_timeline_F043.json",
+      "F:/LocalLLM/phase4/02-vulkan-scheduler/phase9/results/window_union_summary.json",
+      "F:/LocalLLM/phase4/02-vulkan-scheduler/phase3/sync-cost-measured.json",
+      "F:/LocalLLM/phase4/00-coordinator/phase11/round6/runs/verify/server.log",
+      "F:/LocalLLM/phase4/00-coordinator/phase11/round6/runs/verify/stamp.bin",
+      "F:/LocalLLM/phase4/00-coordinator/phase11/round5/audit-03-gaps.json"
+    ]
+  },
+  "executive_summary": {
+    "tail_boundary": "L28_merge_end -> next_L01_hot_begin (2-row verify -> 2-row verify steady state)",
+    "measured_tail_span_ms": {
+      "round3_clean_steady_state_n36": {
+        "overall_median": 22.744,
+        "overall_mean": 22.326,
+        "draft_accepted_n29_median": 22.928,
+        "draft_accepted_n29_mean": 22.830,
+        "draft_rejected_n7_median": 20.338,
+        "draft_rejected_n7_mean": 20.236,
+        "accept_minus_reject_delta_median": 2.590,
+        "source": "audit-03-gaps.json (round3/repeat/clock/stamp.bin)"
+      },
+      "round6_verify_stamp_bin": {
+        "burst1_task2_r2_n26_median": 24.635,
+        "burst1_task2_r2_n26_mean": 24.860,
+        "burst1_acc_rate": "19/27 (70.4%)",
+        "burst2_task38_r2_n15_median": 25.453,
+        "burst2_task38_r2_n15_mean": 25.300,
+        "burst2_acc_rate": "15/16 (93.8%)",
+        "caveat": "round6/runs/verify had desktop/thread pressure (moe_budget threads dipped to 7-13, burst1 L01..L28 med 32.36 ms vs clean ~19 ms); burst2 clean windows w41-w42 had L01..L28=19.84-21.77 ms and tail=23.74-23.85 ms."
+      }
+    },
+    "headline_discovery": "Nearly HALF of the 22.9 ms tail (~10.5-12.0 ms on Accept, ~8.0-9.5 ms on Reject) is NOT GPU compute — it is GPU-IDLE HOST SERIAL BLOCKING dominated by 3x CPU 248K-vocab sampling passes (2x target on Accept + 1x draft due to --no-spec-draft-backend-sampling, ~2.65 ms/row empirically anchored by the 2.590 ms Accept-Reject bimodal gap and 6.055 ms measured draft dur(g)) plus redundant MTP process() catch-up decode and 2x/window ctx_dft graph rebuild/alloc thrashing."
+  },
+  "section1_ordered_execution_call_chain": [
+    {
+      "stage_id": "S1_L29_sync_hybrid_post_L28_merge",
+      "description": "L29 hot GPU + L29 cold CPU SwiGLU + L29 cold H2D copy (L29 SSM attention + router + R6-B 16KB prefetch_inputs already ran inside L28_merge CB prior to L28_merge_end).",
+      "exact_call_chain": [
+        "ggml-backend.cpp:2770-2809 (R6-B fuses L29 16KB prefetch_inputs + next_ev into L28_merge CB tail)",
+        "ggml-backend.cpp:2902-2915 -> ggml-backend.cpp:2675-2679 (L29_hot split[89] declines prerecord_moe because id+2 >= sched->n_splits [90+2 >= 92])",
+        "ggml-backend.cpp:2915 -> ggml-vulkan.cpp:16862 (L29_hot GPU executes synchronously via normal split)",
+        "ggml-backend.cpp:2879-2884 -> ggml-backend.cpp:2336-2340 (L29_cold split[90] waits on prefetch_events[pb], then runs CPU SwiGLU)",
+        "ggml-backend.cpp:2879-2888 (copies L29 ffn_moe_swiglu-29 from CPU to Vulkan0 for split[91])"
+      ],
+      "placement_fact": "server.log:192-284 proves exactly 90 CPU_Mapped MoE tensors (75x144 MiB Q4_K + 15x210 MiB Q6_K = 30.00 layers L00..L29); L30..L39 and MTP L40 are 100% resident in Vulkan0 (7676.01 MiB)."
+    },
+    {
+      "stage_id": "S2_L29_merge_and_L30_to_L39_all_gpu_plus_LM_Head",
+      "description": "Final GPU split splits[91]: L29_merge + 10 all-GPU trunk layers (7 SSM: L30,32,33,34,36,37,38; 3 Full-Attn+QSA: L31,35,39) + h_nextn write + hc_head_mix + 2-row 248K output.weight LM Head.",
+      "exact_call_chain": [
+        "qwen4exp.cpp:507-563 (40-layer loop: SSM build_layer_attn_linear vs Full-Attn build_layer_attn + build_layer_ffn)",
+        "qwen4exp.cpp:566-568 (res->t_h_nextn [8192, 2] written into Vulkan0 h_nextn_dev 16.03 MiB, llama-context.cpp:1595,3124)",
+        "qwen4exp.cpp:577-587 (hc_head_mix -> result_norm -> build_lora_mm(model.output, cur) -> res->t_logits [248320, 2])",
+        "ggml-backend.cpp:2915 -> ggml-vulkan.cpp:16862-16945 (R6-A: want_xmx=false for rows=2 <= max_mv_cols -> stays 100% on Q1 compute queue)",
+        "ggml-vulkan.cpp:5448,17033-17102,17374-17423 (~1727 nodes chunked into ~17-18 CB submits via max_nodes_per_submit=100, flops_per_submit, and almost_ready fence at 15317-15319)",
+        "ggml-vulkan.cpp:9029-9031 -> ggml-vulkan.cpp:8258-8375 (output.weight 2-row LM Head uses ggml_vk_mul_mat_vec_q_f16 / mul_mat_vec_q6_k_f32_f32 at L3840)"
+      ]
+    },
+    {
+      "stage_id": "S3_post_main_D2H_sync_and_cleanup",
+      "description": "Pause CPU threadpool, enqueue 1.987 MB logits D2H copy, record ev_h_nextn_written, then IMMEDIATELY block host in llama_synchronize(ctx_tgt) + ggml_vk_graph_cleanup (draining GPU to 100% idle).",
+      "exact_call_chain": [
+        "llama-context.cpp:3183-3185 (ggml_threadpool_pause(tp) after scheduling all splits)",
+        "llama-context.cpp:2449-2461 & 2135-2150 (needs_raw_logits()==true since ctx_tgt has no backend sampler -> ggml_backend_tensor_get_async copies 2x248320x4B = 1.987 MB into Vulkan_Host buf_output [llama-context.cpp:2734-2739, ggml-vulkan.cpp:15688,15828-15882])",
+        "llama-context.cpp:2573-2576 -> ggml-vulkan.cpp:17874-17911 (ggml_backend_event_record(ev_h_nextn_written) closes & submits compute_ctx with tl_semaphore)",
+        "server-context.cpp:4670-4672 -> llama-context.cpp:936-941 -> ggml-backend.cpp:3201-3206 -> ggml-vulkan.cpp:16028-16035 (llama_synchronize(ctx_tgt): submits empty fence submit at L16007, blocks host in ggml_vk_wait_for_fence L16010 for ~5.8-6.2 ms while L30..L39+LM Head run, then runs ggml_vk_graph_cleanup L15342-15379)",
+        "server-context.cpp:4725 (metrics_post_decode)"
+      ]
+    },
+    {
+      "stage_id": "S4_mtp_process_catchup_decode",
+      "description": "BEFORE target sampling, runs common_speculative_process() -> 2-token MTP L40 catch-up decode on ctx_dft with n_outputs=0, dev_rows=true (causes 1st ctx_dft graph reuse miss/rebuild/alloc per window + 2 sync 32KB h_nextn transfers).",
+      "exact_call_chain": [
+        "server-context.cpp:4731-4735 -> speculative.cpp:3550-3562 -> speculative.cpp:2098-2243 (common_speculative_impl_draft_mtp::process; UNTIMED by dur(b,g,a)!)",
+        "speculative.cpp:2143 -> llama-context.cpp:1647-1657 (llama_set_embeddings_nextn_rows: event_synchronize(ev_h_nextn_read) + SYNC ggml_backend_tensor_set 32KB pending_h H2D via ggml-vulkan.cpp:15498-15508)",
+        "speculative.cpp:2156-2163 (adds 2 tokens with output=false, state_row=[512, 0])",
+        "speculative.cpp:2187 -> llama-context.cpp:2368-2369 (REDUNDANT ggml_backend_event_synchronize(ctx_tgt->ev_h_nextn_written) — ctx_tgt already synced at server-context.cpp:4671!)",
+        "llama-context.cpp:1829,1836,2972-2974 (get_gf_res_prev() picks gf_res_prev[0] [n_outputs==0] != gf_res_prev_active [gf_res_prev[1] from prev draft()] -> GRAPH REUSE MISS: res->reset() + ggml_backend_sched_reset [ggml-backend.cpp:3117] + model.build_graph [qwen4exp.cpp:590-683 graph_mtp] + ggml_backend_sched_alloc_graph [ggml-backend.cpp:3161-3178], ~208 nodes, 2 splits)",
+        "llama-context.cpp:1873-1878 (Split 0: CPU token_embd 2 tok GET_ROWS; Split 1: GPU h_nextn_dev gather + eh_proj + L40 Full-Attn QSA + L40 256-expert MoE for 2 tokens; async, NO sync here!)",
+        "llama-context.cpp:2579-2580 (records ev_h_nextn_read on ctx_dft)",
+        "speculative.cpp:2227 -> llama-context.cpp:1634-1645 (llama_get_embeddings_nextn_rows: SECOND redundant event_synchronize(ev_h_nextn_written) + SYNC ggml_backend_tensor_get 32KB row 1 D2H via ggml-vulkan.cpp:15524-15535)"
+      ],
+      "open_verification_note": "In qwen4exp.cpp:668-683, graph_mtp calls ggml_build_forward_expand(gf, res->t_h_nextn) at L671 and sets res->t_logits = build_lora_mm(model.output, cur) at L680-682 WITHOUT expanding t_logits locally. Whether llama_model::build_graph (outside the 6 read-only files) skips expanding t_logits when n_outputs==0 should be confirmed in llama-model.cpp/llama-graph.cpp; server.log:479 logs nodes=208 for ctx_dft process() vs 176 at sched_reserve (server.log:374)."
+    },
+    {
+      "stage_id": "S5_target_cpu_sampling_and_mtp_acceptance",
+      "description": "CPU runs target sampler chain over 248,320 Vulkan_Host logits (2x on Accept, 1x on Reject), updates MTP pending_h on Reject, rolls back KV/RS on Reject, emits tokens.",
+      "exact_call_chain": [
+        "server-context.cpp:4910 (common_sampler_clone every step even though use_ckpt_tgt==false)",
+        "server-context.cpp:4930 (common_sampler_sample_and_accept_n: CPU chain logit-bias -> top-k(20) -> top-p(0.95) -> temp-ext -> greedy [server.log:460-464] over 248,320 floats from Vulkan_Host buf_output — 2 calls on Accept, 1 call on Reject; overlaps with async S4 ctx_dft GPU compute)",
+        "server-context.cpp:4938-4940 (use_ckpt_tgt==false because n_draft=1 <= n_rs_seq=1 [server.log:301-302,414])",
+        "server-context.cpp:4976 -> speculative.cpp:3654-3675 -> speculative.cpp:2411-2431 (common_speculative_accept: no-op on Accept; on Reject calls llama_get_embeddings_nextn_rows(row 0) = 32KB SYNC D2H, measured 0.103-0.139 ms/reject via dur(a) at server.log:523,585)",
+        "server-context.cpp:5010 (slot.mem.seq_rm rolls back 1 position on Reject in ctx_tgt + ctx_dft)",
+        "server-context.cpp:5012-5033 (process_token detokenization & SSE response x2 Accept / x1 Reject)"
+      ]
+    },
+    {
+      "stage_id": "S6_mtp_draft_decode_sampling_and_seq_rm",
+      "description": "1-token MTP L40 draft decode on ctx_dft (2nd graph reuse miss/rebuild/alloc per window + 1-row 248K LM Head + 993KB logits D2H + unused 32KB h_nextn D2H + sync + CPU 248K top_k=10 sampling due to --no-spec-draft-backend-sampling), followed by immediate KV deletion (seq_rm).",
+      "exact_call_chain": [
+        "server-context.cpp:3877-3913 -> speculative.cpp:3564-3652 -> speculative.cpp:2245-2409 (common_speculative_draft, TIMED by dur(g) = 6.008-6.133 ms/draft [mean 6.055 ms] at server.log:523,585)",
+        "speculative.cpp:2278-2279 (1-token batch: id_last, pos0, output=true, host pending_h 32KB)",
+        "speculative.cpp:2307 -> llama-context.cpp:1829,1836,2972-2974 (get_gf_res_prev() picks gf_res_prev[1] != gf_res_prev_active [gf_res_prev[0] from process()] -> 2ND GRAPH REUSE MISS: sched_reset + model.build_graph + sched_alloc_graph, ~176 nodes, 2 splits)",
+        "llama-context.cpp:1873-1878 (set_inputs uploads 32KB pending_h H2D; Split 0: CPU token_embd 1 tok; Split 1: GPU eh_proj + L40 Full-Attn QSA + L40 256-exp MoE + hc_head_mix + 1-row 248K output.weight LM Head)",
+        "llama-context.cpp:2459 (needs_raw_logits()==true due to --no-spec-draft-backend-sampling [backend_sampling=0 at server.log:417] -> async D2H 993KB logits into ctx_dft Vulkan_Host buf_output)",
+        "llama-context.cpp:2536-2545 (speculative.cpp:2024 sets embeddings_nextn=true on ctx_dft -> async D2H 32KB t_h_nextn, UNUSED when n_max==1 because speculative.cpp:2326 reads h_row then L2358 breaks!)",
+        "speculative.cpp:2325 (common_sampler_sample(smpl, ctx_dft, 0, true): triggers llama_synchronize(ctx_dft) [ggml_vk_synchronize + ggml_vk_graph_cleanup] + CPU top_k(10) over 248,320 Vulkan_Host logits!)",
+        "server-context.cpp:3922-3933 (llama_memory_seq_rm(ctx_dft, slot.id, ckpt.pos_max+1, -1) IMMEDIATELY deletes pos0 KV cell that draft() just computed — upstream TODO [TAG_SPEC_AVOID_DRAFT_REEVAL])"
+      ]
+    },
+    {
+      "stage_id": "S7_next_main_graph_start_L00_and_L01_pre_hot",
+      "description": "Build next 2-token verify batch, REUSE main graph (0 rebuild/alloc!), set_inputs with 13.4GB lazy-mmap PLE prefetch, Split 0 (CPU tok_embd + PLE), sync hybrid L00, and L00_merge + L01_PLE + L01_SSM_attn + L01_router + L01_prefetch up to next_L01_hot_begin.",
+      "exact_call_chain": [
+        "server-context.cpp:3964-3966 (handle_last_sampled_token builds next 2-token batch [id_last, draft_tok], both output=true)",
+        "server-context.cpp:4669 -> llama-context.cpp:2375-2377 (device-side ggml_backend_event_wait(ev_h_nextn_read))",
+        "llama-context.cpp:1836-1839 (MAIN GRAPH REUSE HIT: server.log:519-520,581-582 proves graphs reused = 26/27 in Task 2 and 41/43 cumulative in Task 38, graph reallocs = 0/0 -> ZERO sched_reset/build/alloc!)",
+        "llama-context.cpp:1873 -> qwen4exp.cpp:1343-1414 (llm_graph_input_qwen4exp_ple::set_input computes 32 n-gram indices, calls llama_prefetch_rows on 13.4GB lazy-mmap per_layer_token_embd.weight [server.log:186,188,284], uploads indices)",
+        "ggml-backend.cpp:2848 (Split 0 [splits[0], CPU, 4 nodes]: token_embd 515MiB Q8_0 + PLE 13.4GB lazy-mmap GET_ROWS)",
+        "ggml-backend.cpp:2722-2733,2879-2915 (L00 sync hybrid SSM: declines prerecord_moe because L00 merge.inputs has CPU ple_embd in addition to ffn_moe_down-0 [n_copies!=1])",
+        "qwen4exp.cpp:514-516,1474-1546 (L00_merge split runs L00_merge + L01_PLE + L01_SSM_attn + L01_router + L01_prefetch_inputs 16KB D2H -> next_L01_hot_begin)"
+      ]
+    }
+  ],
+  "section2_quantitative_tail_breakdown_ms": {
+    "anchor_datasets_and_reconciliation": {
+      "clean_baseline_target": "Round 3 steady-state 2-row->2-row (N=36, audit-03-gaps.json): median 22.744 ms (Accept N=29: 22.928 ms med / 22.830 ms mean; Reject N=7: 20.338 ms med / 20.236 ms mean; delta = +2.590 ms med / +2.594 ms mean).",
+      "round6_verify_anchor": "Round 6 verify (stamp.bin + server.log): burst1 Task 2 (70.4% acc) tail med 24.635 ms (mean 24.860 ms), burst2 Task 38 (93.8% acc) tail med 25.453 ms (mean 25.300 ms); draft-mtp dur(g) directly measured = 6.008 ms (Task 2, n=27), 6.133 ms (Task 38, n=16), combined 6.055 ms/draft (n=43); dur(a) = 0.821 ms / 8 rejects = 0.103 ms (Task 2) and 0.139 ms / 1 reject (Task 38).",
+      "f043_anchor": "Phase 9 F043 representative_timeline_F043.json (2-row main verify): Split 0 CPU = 0.0155 ms (cached); all-GPU SSM layer = 0.517 ms med (5 samples: 0.515-0.736 ms); all-GPU Full-Attn layer = 0.617 ms (L23); L39 merge + hc_head_mix (seq=3890) = 0.114 ms; 248K output.weight LM Head 2 rows (seq=3891) = 1.458 ms; 2MB logits D2H (seq=3892) = 0.018 ms. Phase 9 window_union_summary.json F043: sync_output_union_ms = 1.730 ms med, outside_main = (predicted_ms - sum_window_wall_ms)/n_win = 6.330-6.417 ms/win (P7C17: 6.307-6.448 ms/win).",
+      "phase9_vs_phase11_outside_main_gap_note": "FACTUAL DISCREPANCY FLAG: Phase 9 F043/P7C17 outside_main was only 6.31-6.45 ms/win, whereas in Phase 11 Round 6 verify draft-mtp dur(g) ALONE is 6.055 ms/draft and Round 3 clean Accept-Reject delta ALONE is 2.590 ms (implying ~12.0-13.0 ms outside_main on Accept in Phase 11). Phase 9 launch flags are not in the 12 read-only inputs; the source-consistent explanation is Phase 11's --no-spec-draft-backend-sampling (backend_sampling=0, server.log:417) + full CPU sampler chain top_k=20/top_p=0.95/greedy reading Vulkan_Host buf_output (server.log:460-464) adding ~2.5-2.7 ms per CPU-sampled 248K row (x3 rows on Accept = ~7.8 ms vs Phase 9)."
+    },
+    "per_segment_breakdown_clean_steady_state_accept_22_9ms": [
+      {
+        "segment": "1. L29 sync hybrid (post-L28_merge_end: L29_hot + L29_cold CPU + cold H2D; L29_attn+router already in L28_merge)",
+        "ms_per_window_accept": 0.65,
+        "ms_per_window_reject": 0.65,
+        "gpu_busy_ms": 0.27,
+        "gpu_idle_or_host_exposed_ms": 0.38,
+        "evidence_class": "derived_from_measured",
+        "basis": "L29_hot (~0.16 ms, F043) + L29_merge (~0.11 ms) + sync L29 cold/handoff exposure (~0.38 ms, scaled from audit-03-gaps.json normal async SSM ~0.75 ms & sync excess +0.17 ms minus ~0.35 ms attn/router already done in L28_merge)."
+      },
+      {
+        "segment": "2. L30..L39 (10 all-GPU trunk layers: 7 SSM + 3 Full-Attn QSA) incl. ~17 CB splits (max_nodes_per_submit=100)",
+        "ms_per_window_accept": 5.80,
+        "ms_per_window_reject": 5.80,
+        "gpu_busy_ms": 5.50,
+        "gpu_idle_or_host_exposed_ms": 0.30,
+        "evidence_class": "derived_from_measured",
+        "basis": "F043 measured all-GPU 2-row layers: 7 x 0.517 ms (SSM med; mean 0.561 -> 5.78 ms) + 3 x 0.617 ms (Full-Attn L23) = 5.47 ms pure GPU compute + ~0.30 ms across ~17 CB splits (sync-cost-measured.json: 8.60 us/submit + F043 ~8-15 us same-queue inter-CB bubble). Bandwidth check: ~40 MB/layer / 350 GB/s = 0.11 ms + ~150 op dispatches -> 0.52-0.62 ms/layer."
+      },
+      {
+        "segment": "3. hc_head_mix + 248K output.weight LM Head (2 rows) + 1.987 MB logits async D2H",
+        "ms_per_window_accept": 1.59,
+        "ms_per_window_reject": 1.59,
+        "gpu_busy_ms": 1.59,
+        "gpu_idle_or_host_exposed_ms": 0.00,
+        "evidence_class": "measured_hardware",
+        "basis": "F043 representative_timeline_F043.json: seq=3890 (L39 merge + hc_head_mix) = 0.114 ms, seq=3891 (output.weight 2-row 248K matmul, ~398 MiB Q6_K @ 286 GB/s eff) = 1.458 ms, seq=3892 (2MB D2H) = 0.018 ms. Sum = 1.590 ms."
+      },
+      {
+        "segment": "4. Post-main llama_synchronize(ctx_tgt) exposed tail + ggml_vk_graph_cleanup + metrics_post_decode",
+        "ms_per_window_accept": 0.20,
+        "ms_per_window_reject": 0.20,
+        "gpu_busy_ms": 0.00,
+        "gpu_idle_or_host_exposed_ms": 0.20,
+        "evidence_class": "estimated_upper_bound",
+        "basis": "Host waits ~5.8-6.2 ms inside waitForFences overlapped with Segments 2+3 (F043 sync_output_union_ms=1.730 ms when L30..39 were hybrid); exposed post-D2H fence wakeup + ggml_vk_graph_cleanup (pool/event/tl_sem reset) ~0.15-0.25 ms."
+      },
+      {
+        "segment": "5. MTP Phase A: common_speculative_process() host serial setup (32KB sync H2D + ctx_dft 1st rebuild/alloc + Split 0 + 32KB sync D2H; GPU L40 2-tok runs async during Segment 6)",
+        "ms_per_window_accept": 0.60,
+        "ms_per_window_reject": 0.60,
+        "gpu_busy_ms": 0.00,
+        "gpu_idle_or_host_exposed_ms": 0.60,
+        "evidence_class": "estimated_from_measured_anchors",
+        "basis": "32KB sync H2D (~0.06 ms) + ctx_dft sched_reset/build/alloc (~0.30 ms, anchored by server.log:425 warm sched_reserve 0.90 ms) + Split 0 & CB record (~0.12 ms) + 32KB sync D2H row 1 (~0.12 ms, anchored by server.log:523,585 dur(a)=0.103-0.139 ms/call). Async GPU L40 2-tok (~0.75-0.90 ms, or ~2.2 ms if unpruned LM Head) overlaps inside Segment 6."
+      },
+      {
+        "segment": "6. Target CPU sampling & acceptance (common_sampler_clone + common_sampler_sample_and_accept_n over 248K Vulkan_Host logits: 2 rows Accept / 1 row Reject + on-reject accept() 32KB D2H & seq_rm)",
+        "ms_per_window_accept": 5.30,
+        "ms_per_window_reject": 2.75,
+        "gpu_busy_ms": 0.80,
+        "gpu_idle_or_host_exposed_ms": 4.50,
+        "gpu_idle_or_host_exposed_ms_reject": 1.95,
+        "evidence_class": "measured_delta_plus_derived_level",
+        "basis": "DIRECT HARDWARE ANCHOR: Round 3 Accept (22.928 ms, n=29) minus Reject (20.338 ms, n=7) = +2.590 ms net. Adding Reject's measured extra accept() 32KB D2H (0.103-0.139 ms, server.log:523,585) + seq_rm (~0.02 ms) proves 1 CPU 248K sample on ctx_tgt = ~2.65-2.70 ms -> 2 rows Accept = ~5.30 ms, 1 row Reject + rollback = ~2.75 ms. Async S4 ctx_dft process() GPU (~0.80 ms) overlaps here, leaving ~4.50 ms (Accept) / ~1.95 ms (Reject) GPU idle."
+      },
+      {
+        "segment": "7. MTP Phase B: common_speculative_draft() (ctx_dft 2nd rebuild/alloc + GPU L40 1-tok + 1-row 248K LM Head + 993KB D2H + sync + CPU 248K top_k=10 sampling + seq_rm)",
+        "ms_per_window_accept": 5.55,
+        "ms_per_window_reject": 5.55,
+        "ms_per_window_round6_verify_measured": 6.055,
+        "gpu_busy_ms": 2.05,
+        "gpu_idle_or_host_exposed_ms": 3.50,
+        "evidence_class": "measured_total_with_decomposed_parts",
+        "basis": "DIRECTLY MEASURED in round6/runs/verify/server.log:523,585: dur(g) = 6.008 ms (Task 2, n=27), 6.133 ms (Task 38, n=16), mean 6.055 ms/draft (~5.5 ms clean without verify contention) + seq_rm (~0.05 ms). Decomposition: GPU L40 1-tok (~0.65 ms) + eh_proj/hc_head_mix (~0.10 ms) + 1-row 248K LM Head (~1.28 ms, BW-bound vs 1.458 ms 2-row) + 993KB+32KB D2H (~0.02 ms) = ~2.05 ms GPU busy; host 2nd rebuild/alloc + CB record + vk_sync/cleanup (~0.80 ms) + CPU 248K top_k=10 sampling (~2.65 ms, matching S6 per-row cost) = ~3.45-3.50 ms GPU idle (+ ~0.5 ms noisy verify overhead -> 6.055 ms)."
+      },
+      {
+        "segment": "8. Next main graph start: set_inputs (13.4GB lazy-mmap PLE prefetch) + Split 0 (CPU tok_embd + PLE GET_ROWS) + L00 sync hybrid + L00_merge & L01 PLE/attn/router/prefetch -> next_L01_hot_begin",
+        "ms_per_window_accept": 2.15,
+        "ms_per_window_reject": 2.15,
+        "gpu_busy_ms": 1.40,
+        "gpu_idle_or_host_exposed_ms": 0.75,
+        "evidence_class": "partially_measured_partially_derived",
+        "basis": "Main graph REUSED (0 rebuild/alloc, server.log:519,581). set_inputs + cached Split 0 (F043 sp=0 = 0.0155 ms, + PLE hash/prefetch/H2D ~0.25 ms; cold SSD page faults can spike higher) + sync L00 (~0.92 ms: ~0.45 ms GPU + ~0.47 ms sync cold/handoff) + L00_merge + L01 PLE + L01 attn + router + prefetch (DIRECTLY MEASURED via L01 inputs_us = 0.924 ms in R3 [audit-03-gaps.json], 1.04 ms in R6 verify; next_L01_issued->hotB = 1.15 ms in R6)."
+      }
+    ],
+    "totals_reconciliation": {
+      "sum_segments_clean_accept_ms": 22.84,
+      "measured_round3_clean_accept_median_ms": 22.928,
+      "sum_segments_clean_reject_ms": 20.29,
+      "measured_round3_clean_reject_median_ms": 20.338,
+      "gpu_busy_inside_tail_accept_ms": {
+        "total_gpu_active_incl_overlapped_process": 11.61,
+        "critical_path_gpu_busy_ms": 10.81
+      },
+      "total_gpu_idle_and_host_serial_blocking_ms": {
+        "clean_accept_ms": "10.2-12.0 ms (point sum 10.23 ms + ~0.8 ms overlapped process accounting / ~11.2 ms non-GPU wall share = ~46-52% of tail, ~25-29% of 41 ms full window)",
+        "clean_reject_ms": "7.7-9.5 ms (~38-47% of tail)",
+        "round6_verify_accept_ms": "~12.5-14.0 ms (additional ~2 ms from verify/desktop CPU contention visible in dur(g)=6.055 ms and L01 inputs_us=1.04 ms)",
+        "host_idle_while_gpu_runs_L30_39_ms": "~5.8-6.2 ms (main thread asleep in server-context.cpp:4671 waitForFences while GPU executes S2+S3)"
+      }
+    }
+  },
+  "section3_four_optimization_directions_audit": {
+    "direction_a_backend_sampling_and_248k_cpu_sampling": {
+      "question": "Can we remove/replace --no-spec-draft-backend-sampling and eliminate 248K CPU sampling stalls on both ctx_dft and ctx_tgt? Why did baseline set --no-spec-draft-backend-sampling?",
+      "source_feasibility": "HIGH — infrastructure already exists in both llama.cpp and Round 6 ggml-vulkan.cpp.",
+      "exact_code_locations": [
+        "speculative.cpp:1996-2018 (ctx_dft already wires llama_sampler_init_top_k(10) via llama_set_sampler when params.backend_sampling==true)",
+        "server-context.cpp:2062-2077 (ctx_tgt already wires llama_set_sampler when task.params.sampling.backend_sampling==true && !need_pre_sample_logits)",
+        "llama-context.cpp:1706-1761, 2135-2150, 2449, 2556-2564 (skips 2MB raw logits D2H via needs_raw_logits()==false and async-copies only sampled token/top-k candidates)",
+        "ggml-vulkan.cpp:4508-4542, 13781-13912, 14124-14126, 15072, 15104, 18582-18594, 18683 (Vulkan ALREADY supports GGML_OP_TOP_K [topk_nary_search_f32 + topk_radix_f32] and GGML_OP_ARGMAX!)",
+        "llama-context.cpp:2732-2745 & ggml-vulkan.cpp:15688-15703 (buf_output uses Vulkan_Host pinned memory; verify whether uncached/WC CPU reads amplify the ~2.65 ms/row cost)"
+      ],
+      "why_baseline_added_no_spec_draft_backend_sampling": {
+        "direct_log_evidence": "NOT RECORDED in the 12 read-only inputs (server.log:417 only confirms backend_sampling=0 was active).",
+        "source_derived_technical_reasons": [
+          "1) Parity/tie-break caution: speculative.cpp:1756 notes ggml_top_k leaves candidates unordered, and Intel Arc Vulkan topk_nary_search_f32 (ggml-vulkan.cpp:4518, multi-pass subgroup shuffle/ballot) may have been bypassed early during initial bringup to avoid driver/tie-break variance.",
+          "2) Output buffer sizing: llama-context.cpp:2696-2700 enlarges Vulkan_Host buf_output by ~4x (~3.8 MiB for ctx_dft, ~7.6 MiB for ctx_tgt — host RAM only, 0 MiB VRAM).",
+          "3) Crucial distinction: draft sampling NEVER affects target correctness (target ctx_tgt always verifies drafts). Even for ctx_tgt greedy (temp=0), server.log:460 shows GGUF defaults (top_k=20, top_p=0.95) remain in the CPU chain needlessly; GPU top_k(20) or argmax (respecting the 5 EOG -inf biases from server.log:285-289) yields identical greedy selection."
+        ]
+      },
+      "estimated_gain_upper_bound_ms_per_window": {
+        "ctx_dft_only_drop_flag": "2.2-2.6 ms/window (replaces ~2.65 ms CPU top_k=10 + 993KB D2H with ~0.10-0.15 ms GPU GGML_OP_TOP_K(10) + 80B D2H)",
+        "ctx_tgt_gpu_topk_or_argmax": "3.6-4.5 ms/window weighted at 80% accept (4.5-5.1 ms on Accept, 2.2-2.5 ms on Reject; GPU top_k(20)/argmax ~0.15 ms + <=160B/row D2H)",
+        "combined_upper_bound": "5.8-7.1 ms/window (~14-17% of full 41 ms decode window)"
+      },
+      "vram_and_compatibility_impact": {
+        "extra_vram_mib": "0 MiB (uses existing ctx->prealloc_x scratch ~128 KB + ~4-11 MiB Vulkan_Host RAM)",
+        "gguf_mtp_q8_kv_compatible": true,
+        "bit_exact_full_vocab_logits_impact": "When raw logits are explicitly requested (n_probs>0 && !post_sampling_probs or logits-capture verification), server-context.cpp:2062-2067 automatically falls back to raw logits D2H so full-vocab logits remain 100% bit-exact. During normal generation (n_probs==0), full-vocab logits are not copied to host; greedy token output is mathematically identical except possible exact float ties (preventable by deterministic smallest-id tie-break in shader) and must preserve logit-bias (e.g. --ignore-eos 5 EOG tokens: apply bias on GPU or select top_k >= n_biased+1 before CPU bias)."
+      }
+    },
+    "direction_b_sched_alloc_graph_reuse_and_host_gpu_overlap": {
+      "question": "How large is per-step ggml_backend_sched_alloc_graph / build_graph / ggml_vk_graph_cleanup host overhead, and can it be reused or overlapped with GPU L30..L39?",
+      "source_facts": [
+        "MAIN GRAPH (ctx_tgt): ALREADY REUSED in steady state! server.log:519-520,581-582 proves graphs reused = 26/27 (Task 2) and 41/43 (cumulative Task 38), graph reallocs = 0/0. Per-step build/alloc cost on ctx_tgt = 0.00 ms.",
+        "MTP DRAFT GRAPH (ctx_dft): 0% REUSE — THRASHED TWICE PER WINDOW! llama-context.cpp:1829,1836,2972-2974 alternates gf_res_prev[0] (process(), n_outputs=0, n_tokens=2, dev_rows=true) and gf_res_prev[1] (draft(), n_outputs=1, n_tokens=1, dev_rows=false) against a single ggml_backend_sched -> forces sched_reset + build_graph + sched_alloc_graph TWICE every window (~0.25-0.40 ms x 2 = ~0.50-0.80 ms/window; warm sched_reserve reference = 0.90 ms at server.log:425).",
+        "REDUNDANT MTP RE-EVALUATION ([TAG_SPEC_AVOID_DRAFT_REEVAL], server-context.cpp:3922,3930,4728): draft() computes L40 KV for pos0, then server-context.cpp:3930 IMMEDIATELY deletes pos0 (seq_rm), and next window process() re-computes [pos0, pos0+1]!",
+        "HOST IDLE DURING L30..L39 (~5.8-6.2 ms): host finishes recording splits[91] in ~1.2-1.5 ms, pauses CPU threadpool (llama-context.cpp:3184), then sleeps in server-context.cpp:4671 waitForFences for ~5.8-6.2 ms while GPU runs L30..L39 + LM Head.",
+        "ggml_vk_graph_cleanup (ggml-vulkan.cpp:15342-15379): runs twice/window (ctx_tgt + ctx_dft synchronize), resetting cmd pools, destroying/recreating tl_semaphores, resetting events (~0.10-0.20 ms/window)."
+      ],
+      "feasible_fix_single_pass_mtp_draft": {
+        "mechanism": "Keep pos0 in ctx_dft KV after draft() (skip server-context.cpp:3930 seq_rm for MTP n_max=1; only rollback on Reject at L5010). Eliminate separate common_speculative_process() decode completely: instead, after target sampling, draft() runs ONE single ctx_dft decode reading h_nextn_dev directly on GPU (dev_rows=true): on Accept -> 2-token batch [(draft_tok at pos0+1, h_row=0, output=false), (bonus_tok at pos0+2, h_row=1, output=true)]; on Reject -> 1-token batch [(corrected_tok at pos0+1, h_row=0, output=true)].",
+        "benefits": [
+          "Eliminates 1 of 2 ctx_dft decodes per window (on Reject: eliminates 100% of catch-up L40 compute; on Accept: saves re-computing pos0 and restores ctx_dft graph reuse across consecutive Accept windows!)",
+          "Eliminates ALL THREE synchronous 32KB h_nextn transfers per window (speculative.cpp:2143 H2D, L2227 D2H, L2425 Reject D2H) plus draft() 32KB pending_h H2D and unused 32KB t_h_nextn D2H (speculative.cpp:2024,2326)!",
+          "BONUS CONTINGENT CHECK: If llama_model::build_graph currently expands t_logits even when n_outputs==0 in process(), single-pass MTP (or pruning t_logits when n_outputs==0) also eliminates a wasted 2-row 248K LM Head (~1.46 ms GPU)!"
+        ]
+      },
+      "estimated_gain_upper_bound_ms_per_window": "1.5-2.5 ms/window (clean: ~0.50-0.80 ms from eliminating 2x/win ctx_dft rebuild/alloc + ~0.25-0.40 ms from eliminating 3x sync 32KB h_nextn copies + ~0.5-1.0 ms from eliminating redundant pos0 L40 re-eval & extra ctx_dft dispatch/cleanup; +up to ~1.4 ms extra ONLY if process() currently runs unpruned LM Head).",
+      "vram_and_compatibility_impact": {
+        "extra_vram_mib": "0 MiB (reuses existing 16.03 MiB Vulkan0 h_nextn_dev buffer and ctx_dft Q8_0 KV cache)",
+        "gguf_mtp_q8_kv_compatible": true,
+        "bit_exact_full_vocab_logits_impact": "ZERO impact — target graph and target logits are completely untouched; MTP L40 receives bit-identical (token, h_nextn, pos) inputs and maintains identical KV state."
+      }
+    },
+    "direction_c_redundant_syncs_and_2mb_logits_d2h": {
+      "question": "Are there redundant synchronizations, ggml_vk_synchronize calls, or avoidable 2MB logits D2H copies between main end -> MTP start and MTP end -> next main start?",
+      "source_facts_sync_inventory": [
+        "1) 2MB logits D2H DMA itself (llama-context.cpp:2459) is ONLY 0.018 ms on GPU (F043 seq=3892)! Avoiding the 2MB copy matters primarily because it avoids CPU sampling (Direction a), not because of PCIe DMA bandwidth.",
+        "2) Premature host sync at server-context.cpp:4671 (llama_synchronize(ctx_tgt)): forces an extra empty submit+fence (ggml-vulkan.cpp:16007) + blocks host BEFORE common_speculative_process() (server-context.cpp:4734), preventing host from preparing/submitting ctx_dft while GPU finishes L30..L39 + LM Head.",
+        "3) Two redundant host event waits on already-synced ev_h_nextn_written: llama-context.cpp:2369 (inside process()) AND speculative.cpp:2227 -> llama-context.cpp:1639 (for pending_h D2H).",
+        "4) Three synchronous 32KB h_nextn H2D/D2H transfers via ggml_backend_tensor_set/get (ggml-vulkan.cpp:15498,15524): speculative.cpp:2143 (H2D), L2227 (D2H ~0.10-0.14 ms), L2425 (Reject D2H ~0.10-0.14 ms, measured in server.log:523,585 dur(a)).",
+        "5) Unused 32KB t_h_nextn async D2H on ctx_dft during draft() when n_max==1 (speculative.cpp:2024 enables embeddings_nextn unconditionally; L2326 reads h_row then L2358 exits loop!).",
+        "6) Unconditional common_sampler_clone() at server-context.cpp:4910 even when use_ckpt_tgt==false (small, ~0.01-0.05 ms)."
+      ],
+      "estimated_gain_upper_bound_ms_per_window": "0.5-0.9 ms/window standalone (deferring llama_synchronize(ctx_tgt) past process() + GPU-side ev_h_nextn_written wait ~0.3-0.5 ms overlap; eliminating 32KB sync H2D/D2H + unused t_h_nextn D2H + empty fence submits ~0.25-0.40 ms; 2MB DMA alone only 0.018 ms). Mostly subsumed if Direction (a) + Direction (b) single-pass MTP are implemented.",
+      "vram_and_compatibility_impact": {
+        "extra_vram_mib": "0 MiB",
+        "gguf_mtp_q8_kv_compatible": true,
+        "bit_exact_full_vocab_logits_impact": "ZERO impact (pure scheduling/sync cleanup)."
+      }
+    },
+    "direction_d_all_gpu_vulkan_ops_batching_and_L00_L02_precopy": {
+      "question": "Does the all-GPU section (L30..L39 + LM Head + MTP L40) have obvious Vulkan op/fusion/FLOP-flush wins, or L00/L02 pre-copy unlock space?",
+      "source_facts": [
+        "1) max_nodes_per_submit=100 & FLOP flush (ggml-vulkan.cpp:5448-5452, 17048-17099, 17375): splits[91] (~1727 nodes) is broken into ~17-18 CB submits. Env var GGML_VK_MAX_NODES_PER_SUBMIT already exists (0 code change!). At 8.60 us host submit (sync-cost-measured.json) + ~8-15 us same-queue inter-CB GPU bubble (F043 sp=1), raising to 400-512 cuts ~14 submits -> upper bound ~0.15-0.30 ms/window.",
+        "2) Existing fusions ALREADY active (server.log:323-328, ggml-vulkan.cpp:17116-17313): fused DeepSeek V4 HC (pre/comb/post), fused TOP_K_MASK, fused TOPK_MOE, SSM_CONV_SILU, RMS_NORM_MUL_ROPE, MUL_MAT_ID_MUL. Remaining L30..L39 cost (~0.52 ms SSM, ~0.62 ms Full-Attn) is MoE mul_mat_vec_id + GDN/FA memory reads.",
+        "3) 248K output.weight LM Head (~398 MiB Q6_K, read TWICE/window: 1.458 ms main 2-row [F043 seq=3891] + ~1.28 ms MTP 1-row = ~2.74 ms/window total): runs via ggml_vk_mul_mat_vec_q_f16 (ggml-vulkan.cpp:8258,9029-9031), achieving ~286 GB/s (~51% of 560 GB/s A770 peak). Custom Intel Xe Q6_K mul_mat_vec shader tuning could theoretically yield ~0.4-0.8 ms/window, but carries high SPIR-V/GLSL complexity and parity risk; cannot merge main+MTP LM Head reads because MTP input depends on target-sampled id_last.",
+        "4) L00 + L02 pre-copy unlock (ggml-backend.cpp:2722-2733, audit-03-gaps.json): pre-copying static GGML_TENSOR_FLAG_INPUT tensors + Split-0 ple_embd to GPU before L00 unlocks both L00 (~0.17 ms est) and L02 (0.175 ms measured) for async prerecord_moe (27->29 handled layers) -> combined upper bound ~0.35 ms/window."
+      ],
+      "estimated_gain_upper_bound_ms_per_window": {
+        "env_max_nodes_per_submit_512": "0.15-0.30 ms/window (0 code change, env var only)",
+        "L00_plus_L02_precopy_unlock": "0.35 ms/window (0.175 ms measured L02 + ~0.17 ms est L00)",
+        "custom_q6k_lm_head_shader_tuning": "0.4-0.8 ms/window (HIGH complexity/risk — NOT recommended for Round 7)"
+      },
+      "vram_and_compatibility_impact": {
+        "extra_vram_mib": "0 MiB",
+        "gguf_mtp_q8_kv_compatible": true,
+        "bit_exact_full_vocab_logits_impact": "ZERO impact for max_nodes_per_submit & L00/L02 pre-copy; custom Q6_K shader carries numerical rounding parity risk."
+      }
+    }
+  },
+  "section4_round7_ranked_recommendations": [
+    {
+      "rank": 1,
+      "title": "Eliminate 248K CPU Sampling Stalls (Re-enable/Fix GPU Backend Sampling on ctx_dft + ctx_tgt & Audit Vulkan_Host buf_output Read Latency)",
+      "direction_ref": "direction_a",
+      "estimated_gain_ms_per_window": "5.8-7.1 ms upper bound (~4.5-6.0 ms realistic target)",
+      "complexity": "low-to-medium (existing llama_set_sampler + Vulkan GGML_OP_TOP_K / GGML_OP_ARGMAX hooks)",
+      "risk": "low-to-medium (must verify Intel Arc Vulkan topk_nary_search_f32 / topk_radix_f32 / argmax tie-breaking & logit-bias handling; zero correctness risk on ctx_dft since ctx_tgt verifies drafts)",
+      "vram_cost_mib": 0,
+      "bit_exact_logits_status": "100% preserved when raw logits are requested (n_probs>0 auto-disables backend sampling at server-context.cpp:2062-2067); deterministic greedy token parity verified via verify suite.",
+      "first_concrete_steps": [
+        "1) Benchmark removing --no-spec-draft-backend-sampling on ctx_dft (expect dur(g): ~6.05 ms -> ~3.3-3.6 ms) and verify draft acceptance & greedy token parity.",
+        "2) Enable GPU backend sampling (top_k=20 or greedy argmax with EOG-bias safe top-6/GPU bias) on ctx_tgt, AND micro-benchmark whether Vulkan_Host buf_output CPU reads are uncached/WC (explaining the 2.65 ms/row CPU cost)."
+      ],
+      "stop_gate": "KEEP only if clean steady-state decode window drops by >= 3.0 ms/window AND verify prompt achieves 100% token-exact greedy parity (plus clean top_k=20/top_p=0.95 temp>0 sanity check). If topk_nary_search_f32 exhibits Arc driver issues, switch to pipeline_topk_radix_f32 or GGML_OP_ARGMAX before abandoning."
+    },
+    {
+      "rank": 2,
+      "title": "Single-Pass MTP Draft (Eliminate Redundant process() Catch-Up, 2x/Window ctx_dft Graph Rebuild/Alloc, and 3x Sync 32KB h_nextn Copies)",
+      "direction_ref": "direction_b + direction_c",
+      "estimated_gain_ms_per_window": "1.5-2.5 ms upper bound (+up to 1.4 ms bonus if n_outputs==0 currently expands LM Head in llama-model.cpp)",
+      "complexity": "medium (localized to speculative.cpp draft-mtp + server-context.cpp:3930,4734; zero Vulkan kernel changes)",
+      "risk": "low-to-medium (must preserve exact ctx_dft KV positions across Accept/Reject, prompt-cache save/restore, and multi-turn)",
+      "vram_cost_mib": 0,
+      "bit_exact_logits_status": "100% bit-exact target logits and bit-identical MTP L40 inputs/KV states.",
+      "first_concrete_steps": [
+        "1) Verify in llama-model.cpp/llama-graph.cpp whether graph_mtp expands t_logits when n_outputs==0.",
+        "2) Stop deleting pos0 KV at server-context.cpp:3930 for MTP n_max=1; fold 1-tok catch-up (Accept) and 1-tok draft into a single ctx_dft decode reading h_nextn_dev on GPU (eliminating process() decode, restoring ctx_dft graph reuse on consecutive accepts, and removing 3x sync 32KB h_nextn transfers + unused ctx_dft t_h_nextn D2H)."
+      ],
+      "stop_gate": "KEEP only if net clean window drops by >= 1.0 ms/window on top of Rank #1 AND draft acceptance rate + target logits/tokens match baseline 100% across accept/reject and multi-request prompt-cache tests."
+    },
+    {
+      "rank": 3,
+      "title": "Low-Risk Tail Polish: GGML_VK_MAX_NODES_PER_SUBMIT=512 + Defer Premature Syncs (Optional L00/L02 Pre-Copy Unlock)",
+      "direction_ref": "direction_c + direction_d",
+      "estimated_gain_ms_per_window": "0.5-0.9 ms combined (~0.15-0.30 ms env CB batching + ~0.2-0.3 ms sync cleanup + optional ~0.35 ms L00/L02 pre-copy)",
+      "complexity": "very low (env var test + minor scheduler/sync cleanup)",
+      "risk": "very low (zero VRAM, zero shader changes, 100% bit-exact logits)",
+      "vram_cost_mib": 0,
+      "bit_exact_logits_status": "100% bit-exact full-vocab logits preserved.",
+      "stop_gate": "KEEP GGML_VK_MAX_NODES_PER_SUBMIT=512 and sync deferral only if >= 0.3 ms/window clean gain with zero GPU TDR/timeout and 0.0 max logits diff. Treat L00/L02 pre-copy (~0.35 ms) as strictly secondary polish only after Ranks #1 and #2 land."
+    }
+  ],
+  "explicitly_deprioritized_for_round7": [
+    {
+      "item": "Custom Vulkan SPIR-V Q6_K LM Head / MoE mul_mat_vec_id kernel rewrites",
+      "reason": "High engineering and numerical-parity risk for uncertain ~0.4-0.8 ms gain while ~10.5-12.0 ms of pure host/CPU sampling & MTP scheduling waste sits untouched."
+    },
+    {
+      "item": "Unlocking L29 for async prerecord_moe",
+      "reason": "<= 0.17 ms ceiling (single layer) with high scheduler complexity (must relax id+2>=n_splits and split L29_merge away from L30..L39 + LM Head)."
+    }
+  ]
+}

@@ -11,6 +11,11 @@
 *.log
 *.slot
 *.zip
+*.pak
+*.res
+launcher/build/
+launcher/dist/
+launcher/launcher-config.json
 flat/
 models/
 slots/

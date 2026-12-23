@@ -1,0 +1,581 @@
+{
+  "meta": {
+    "agent": "01 显存预算与计算缓冲审计",
+    "round": "phase11/round5",
+    "mode": "offline_read_only_audit",
+    "baseline_run": "A0 2044 (phase4/00-coordinator/phase11/round2/runs/more)",
+    "model": "OpenUncensored_Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf (arch=qwen4exp)",
+    "hardware": {
+      "cpu": "AMD Ryzen 7 9700X",
+      "gpu": "Intel Arc A770 16 GiB (Vulkan0 reports 16258 MiB total)"
+    },
+    "read_only_inputs": [
+      "F:/LocalLLM/phase4/00-coordinator/phase11/round2/runs/more/launch.json",
+      "F:/LocalLLM/phase4/00-coordinator/phase11/round2/runs/more/server.log",
+      "F:/LocalLLM/llama.cpp-src/src/llama-context.cpp",
+      "F:/LocalLLM/llama.cpp-src/src/models/qwen4exp.cpp",
+      "F:/LocalLLM/llama.cpp-src/common/speculative.cpp",
+      "F:/LocalLLM/llama.cpp-src/src/llama-memory-hybrid-idx.cpp",
+      "F:/LocalLLM/llama.cpp-src/src/llama-graph.cpp",
+      "F:/LocalLLM/llama.cpp-src/src/llama-graph.h",
+      "F:/LocalLLM/llama.cpp-src/src/llama-moe-cache.cpp",
+      "F:/LocalLLM/llama.cpp-src/src/models/delta-net-base.cpp",
+      "F:/LocalLLM/llama.cpp-src/ggml/src/ggml-alloc.c",
+      "F:/LocalLLM/llama.cpp-src/ggml/src/ggml-backend.cpp",
+      "F:/LocalLLM/llama.cpp-src/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+      "F:/LocalLLM/llama.cpp-src/common/arg.cpp",
+      "F:/LocalLLM/llama.cpp-src/tools/mtmd/mtmd.cpp",
+      "F:/LocalLLM/llama.cpp-src/tools/server/server-context.cpp"
+    ],
+    "verification_status": "All reductions and post-change buffer estimates are strictly derived from source code formulas and ggml_dyn_tallocr simulation; no live inference or runtime VRAM verification was executed in this offline audit."
+  },
+  "step1_baseline_and_vram_ledger": {
+    "model_hparams": {
+      "arch": "qwen4exp",
+      "n_vocab": 248320,
+      "n_embd": 2048,
+      "dsv4_hc_mult": 4,
+      "n_embd_out": 8192,
+      "hc_low_rank": 256,
+      "n_layer": 40,
+      "n_layer_all": 41,
+      "n_layer_nextn": 1,
+      "full_attention_interval": 4,
+      "n_full_attn_layers_main": 10,
+      "n_linear_gdn_layers_main": 30,
+      "n_full_attn_layers_mtp": 1,
+      "n_head": 16,
+      "n_head_kv": 2,
+      "n_embd_head_k": 256,
+      "n_embd_head_v": 256,
+      "n_expert": 256,
+      "n_expert_used": 8,
+      "n_ff_exp": 512,
+      "n_ff_shexp": 512,
+      "ssm_conv_kernel": 4,
+      "ssm_state_size": 128,
+      "ssm_group_count": 16,
+      "ssm_time_step_rank": 32,
+      "ssm_inner_size": 4096,
+      "indexer_head_count": 4,
+      "indexer_key_length": 128,
+      "indexer_top_k": 2048,
+      "indexer_kpool": 4,
+      "ple_layers": [1],
+      "ple_ngram_size": 3,
+      "ple_heads_per_ngram": 8,
+      "ple_n_heads": 16,
+      "ple_head_dim": 128,
+      "ple_conv_kernel": 4,
+      "causal_attn": 1,
+      "non_causal_type": 0
+    },
+    "actual_launch_params": {
+      "ngl": 99,
+      "n_ctx": 131072,
+      "n_batch": 2048,
+      "main_n_ubatch": 1024,
+      "mtp_n_batch": 2048,
+      "mtp_n_ubatch": 256,
+      "n_seq_max": 1,
+      "main_n_rs_seq": 1,
+      "main_rs_replay": true,
+      "mtp_n_rs_seq": 0,
+      "mtp_rs_replay": false,
+      "main_n_outputs_max": 2,
+      "mtp_n_outputs_max": 1,
+      "flash_attn": "on",
+      "kv_unified": false,
+      "cache_type_k": "q8_0",
+      "cache_type_v": "q8_0",
+      "draft_cache_type_k": "q8_0",
+      "draft_cache_type_v": "q8_0",
+      "spec_type": "draft-mtp",
+      "spec_draft_n_max": 1,
+      "spec_draft_p_min": 0,
+      "n_cpu_moe": 30,
+      "moe_cache_mib": 3768,
+      "moe_cache_cpu_share": 1.0,
+      "mmproj_offload": false,
+      "no_op_offload": true,
+      "sched_copies": 1,
+      "fused_ops_enabled": [
+        "fused_dsv4_hc_pre",
+        "fused_dsv4_hc_comb",
+        "fused_dsv4_hc_post",
+        "fused_top_k_mask"
+      ],
+      "key_env": {
+        "GGML_VK_FORCE_MAX_ALLOCATION_SIZE": 268435456,
+        "LLAMA_MOE_CACHE_STATIC_MAX_BATCH": 1024,
+        "GGML_SCHED_OVERLAP_GPU_CPU": 1,
+        "GGML_VK_FORCE_STREAM_K": 1,
+        "GGML_VK_MOE_PRERECORD": 1
+      }
+    },
+    "vulkan0_vram_ledger_mib": [
+      {
+        "component": "model_weights_vulkan0",
+        "mib": 7676.01,
+        "log_line": 284,
+        "notes": "42/42 layers offloaded with --n-cpu-moe 30 (30 host MoE layers + tok_embd + 13.4 GiB lazy PLE table remain on CPU_Mapped)"
+      },
+      {
+        "component": "static_moe_cache_vulkan0",
+        "mib": 3767.0,
+        "log_line": 321,
+        "notes": "2044 experts across 30/30 host layers (64.33% profile hit); logged 'uploaded 3712.48 MiB' is payload inside this 3767.00 MiB allocation, NOT additive"
+      },
+      {
+        "component": "main_attn_kv_cache",
+        "mib": 1360.0,
+        "log_line": 308,
+        "notes": "131072 cells, 10 full-attn layers, Q8_0 K (680.00 MiB) + Q8_0 V (680.00 MiB)"
+      },
+      {
+        "component": "main_attn_kv_rotation",
+        "mib": 2.66,
+        "log_line": 312,
+        "notes": "Hadamard rotation matrices for quantized K/V"
+      },
+      {
+        "component": "main_recurrent_rs_buffer",
+        "mib": 66.45,
+        "log_line": 313,
+        "notes": "40 layers, 1 seq, 1 rs_seq replay: R=4.69 + S=61.42 + P=0.34 MiB"
+      },
+      {
+        "component": "main_indexer_kv_cache",
+        "mib": 340.0,
+        "log_line": 316,
+        "notes": "131072 cells, 10 QSA layers, Q8_0 K (raw key | pooled key)"
+      },
+      {
+        "component": "main_indexer_kv_rotation",
+        "mib": 2.5,
+        "log_line": 320,
+        "notes": "Hadamard rotation buffer for indexer K"
+      },
+      {
+        "component": "main_compute_buffer_vulkan0",
+        "mib": 647.66,
+        "log_line": 472,
+        "notes": "n_ubatch=1024, nodes=7284, splits=92, sched_copies=1; line 472 re-reserve replaces line 330 (647.66 MiB), deduplicated"
+      },
+      {
+        "component": "mtp_attn_kv_cache",
+        "mib": 136.0,
+        "log_line": 353,
+        "notes": "131072 cells, 1 MTP layer (blk.40), Q8_0 K (68.00 MiB) + Q8_0 V (68.00 MiB)"
+      },
+      {
+        "component": "mtp_attn_kv_rotation",
+        "mib": 0.27,
+        "log_line": 357,
+        "notes": "Hadamard rotation matrices for MTP KV"
+      },
+      {
+        "component": "mtp_indexer_kv_cache",
+        "mib": 34.0,
+        "log_line": 360,
+        "notes": "131072 cells, 1 MTP QSA layer, Q8_0 K"
+      },
+      {
+        "component": "mtp_indexer_kv_rotation",
+        "mib": 0.25,
+        "log_line": 364,
+        "notes": "Hadamard rotation buffer for MTP indexer K"
+      },
+      {
+        "component": "mtp_compute_buffer_vulkan0",
+        "mib": 156.39,
+        "log_line": 424,
+        "notes": "n_ubatch=256, nodes=182, splits=2, sched_copies=1; line 424 re-reserve replaces line 373 (156.39 MiB), deduplicated"
+      },
+      {
+        "component": "h_nextn_device_buffer_vulkan0",
+        "mib": 64.03,
+        "log_line": 420,
+        "notes": "F32 [8192, 2048 + 1] target-to-MTP hidden-state handoff buffer on Vulkan0"
+      }
+    ],
+    "non_vram_excluded_allocations_mib": {
+      "mmproj_vision_encoder_cpu": 857.6,
+      "vulkan_host_main_output": 0.95,
+      "vulkan_host_main_compute": 202.14,
+      "vulkan_host_mtp_output": 0.95,
+      "vulkan_host_mtp_compute": 27.92,
+      "vulkan_host_total_pinned_ram": 231.96,
+      "notes": "mmproj runs on CPU (--no-mmproj-offload); Vulkan_Host buffers are host pinned memory, excluded from Vulkan0 dedicated VRAM total."
+    },
+    "reconciliation": {
+      "logged_vulkan0_total_mib": 14253.22,
+      "logged_vulkan0_total_gib": 13.91916,
+      "measured_dedicated_peak_gib": 14.1682,
+      "measured_dedicated_peak_mib": 14508.24,
+      "driver_and_unexplained_overhead_mib": 255.02,
+      "driver_and_unexplained_overhead_gib": 0.24904,
+      "likely_overhead_sources": [
+        "Vulkan backend internal lazy scratch buffers (ctx->prealloc_x, prealloc_y, prealloc_split_k in ggml-vulkan.cpp:6613-11834) allocated outside ggml_gallocr on first compute",
+        "Compiled SPIR-V shader pipelines, descriptor pools, command buffers, and Vulkan memory suballocation / WDDM alignment padding",
+        "Exact split among internal prealloc vs driver overhead is not logged and remains unverified offline"
+      ]
+    }
+  },
+  "step2_compute_and_h_nextn_tensor_breakdown": {
+    "key_source_mechanisms": {
+      "sched_reserve_worst_case": "llama-context.cpp:892 calls graph_reserve(n_tokens=min(n_ctx, n_ubatch), n_seqs=1, n_outputs_pp=min(n_tokens, n_outputs_max), mctx=memory->init_full()), so compute buffers are sized by n_ubatch and full n_ctx=131072, NOT by n_batch.",
+      "kpool_init_full_floor": "llama-memory-hybrid-idx.cpp:498-503 sets n_pool_real = n_ctx / kpool = 32768, n_pool = kpool_pad(32768) = 32832 (line 366), AND sets st.n_new = st.n_new_g = 32768 during init_full(). Consequently build_qsa_sel (qwen4exp.cpp:853-861) allocates kpool_rows = F32 [128, 4, 32768] = 64.00 MiB and pooled_new = F32 [128, 32768] = 16.00 MiB (80.00 MiB pair) completely INDEPENDENT of n_ubatch.",
+      "host_input_device_copies": "ggml-vulkan.cpp:18560-18569 only supports Vulkan0 device buft directly, so ggml_backend_sched (ggml-backend.cpp:1809-1828, 2119-2135) copies Vulkan_Host inputs such as pool_mask into Vulkan0 compute buffer at the start of the first consuming GPU split. In Main (10 QSA layers, il=3..39), pool_mask GPU copy (64.125 MiB) stays live across layers 3..39.",
+      "max_chunk_256mib_amplification": "launch.json sets GGML_VK_FORCE_MAX_ALLOCATION_SIZE=268435456 (256.00 MiB), which caps ggml_backend_vk_buffer_type_get_max_size() and ggml_dyn_tallocr max_chunk_size to 256.00 MiB (ggml-vulkan.cpp:5162,5187,15400; ggml-alloc.c:169,524). At Main n_ubatch=1024, indexer_sel is EXACTLY 256.00 MiB, so it CANNOT share a chunk with any other live tensor and forces its own dedicated 256.00 MiB chunk alongside two other chunks (~256 + ~135.7 + 256.0 = 647.66 MiB).",
+      "logits_not_a_driver": "crop_before_nextn / crop_after_nextn (llama-graph.h:1195-1202; qwen4exp.cpp:535-588,668-682) narrows rows to inp_out_ids before LM head; with n_outputs_max=2 (Main) and 1 (MTP), logits are only 1.895 MiB and 0.947 MiB."
+    },
+    "main_compute_buffer_647_66_mib": {
+      "logged_mib": 647.66,
+      "exact_simultaneous_live_peak_mib": 533.53,
+      "peak_occurs_at": "build_qsa_sel -> ggml_top_k_mask (indexer_sel) inside QSA layers (il=3..39)",
+      "allocator_chunk_and_packing_overhead_mib": 114.13,
+      "allocator_packing_explanation": "Simultaneous live tensors at sel sum to 533.53 MiB (sel 256.00 + score 128.25 + pool_mask 64.125 + res_hc 32.00 + Qcur_full 32.00 + q_rot 16.00 + top_k 2.00 + hc_lo_inj 1.016 + kpool metadata 2.14). Under max_chunk_size=256 MiB, sel (256.00 MiB exact) forces a dedicated 256.00 MiB chunk, score (128.25 MiB) spills into a second chunk (~135.7 MiB), and pinned pool_mask (64.125 MiB) + PLE/Host-MoE/QSA fragmentation fill Chunk 0 (~256 MiB), totaling 647.66 MiB.",
+      "top_tensors_descending": [
+        {
+          "rank": 1,
+          "name": "indexer_sel (ggml_top_k_mask)",
+          "source": "qwen4exp.cpp:902",
+          "dtype": "F16",
+          "shape": [131072, 1024],
+          "bytes": 268435456,
+          "mib": 256.0,
+          "formula": "2 * n_ctx * n_ubatch",
+          "scales_with": ["n_ctx", "n_ubatch"],
+          "notes": "Live simultaneously with score, pool_mask, res_hc, Qcur_full, q_rot; equals 256 MiB max_chunk_size ceiling"
+        },
+        {
+          "rank": 2,
+          "name": "indexer_score (ggml_lightning_indexer)",
+          "source": "qwen4exp.cpp:886",
+          "dtype": "F32",
+          "shape": [32832, 1024],
+          "bytes": 134479872,
+          "mib": 128.25,
+          "formula": "4 * kpool_pad(n_ctx / 4) * n_ubatch",
+          "scales_with": ["n_ctx", "n_ubatch"],
+          "notes": "Live simultaneously with indexer_sel (consumed by ggml_top_k_mask)"
+        },
+        {
+          "rank": 3,
+          "name": "ple_im2col (ggml_im2col, Layer 1 PLE only)",
+          "source": "qwen4exp.cpp:1535",
+          "dtype": "F32",
+          "shape": [4, 1024, 8192],
+          "bytes": 134217728,
+          "mib": 128.0,
+          "formula": "4 * ple_conv_kernel * dsv4_hc_mult * n_embd * n_ubatch",
+          "scales_with": ["n_ubatch"],
+          "notes": "Only in Layer 1; overlaps with res_hc (32) + ple_gated (32) + ple_padded (32.28) = 224.28 MiB"
+        },
+        {
+          "rank": 4,
+          "name": "inp_kpool->pool_mask (Vulkan0 tensor_copy)",
+          "source": "qwen4exp.cpp:792, ggml-backend.cpp:1814",
+          "dtype": "F16",
+          "shape": [32832, 1024],
+          "bytes": 67239936,
+          "mib": 64.125,
+          "formula": "2 * kpool_pad(n_ctx / 4) * n_ubatch",
+          "scales_with": ["n_ctx", "n_ubatch"],
+          "notes": "Pinned live across all 10 QSA layers (il=3..39); also exists in Vulkan_Host (64.125 MiB)"
+        },
+        {
+          "rank": 5,
+          "name": "kpool_rows (gather_key_gate) & ffn_moe_down pair (3-way tie at 64.00 MiB)",
+          "source": "qwen4exp.cpp:853; llama-graph.cpp:2757; llama-moe-cache.cpp:1978-1983",
+          "dtype": "F32",
+          "shape": "kpool_rows: [128, 4, 32768]; moe_down & cpu_moe_down_cpy: [2048, 8, 1024]",
+          "bytes": 67108864,
+          "mib": 64.0,
+          "formula": "kpool_rows: 4 * 128 * n_ctx (n_ubatch-INVARIANT); moe_down: 4 * n_embd * n_expert_used * n_ubatch",
+          "scales_with": ["kpool_rows: n_ctx only", "moe_down/cpu_moe_down_cpy: n_ubatch"],
+          "notes": "Host-MoE merge holds GPU moe_down (64) + CPU miss copy (64) + pool_mask (64.125) + res_hc (32) + shexp (8) = 232.125 MiB"
+        }
+      ],
+      "secondary_notable_tensors": [
+        { "name": "linear_attn_qkvz (GDN, 30 layers)", "bytes": 50331648, "mib": 48.0, "scales_with": ["n_ubatch"] },
+        { "name": "gdn_cols / conv_input / conv_output (GDN)", "bytes": 33652736, "mib": 32.094, "scales_with": ["n_ubatch"] },
+        { "name": "res_hc / Qcur_full / hc_xn / hc_gate", "bytes": 33554432, "mib": 32.0, "scales_with": ["n_ubatch"] },
+        { "name": "pooled (indexer_k) / pooled_new", "bytes": 16809984, "mib": 16.031, "scales_with": ["n_ctx only"] },
+        { "name": "result_output (logits, n_outputs_max=2)", "bytes": 1986560, "mib": 1.895, "scales_with": ["n_vocab", "n_outputs_max"] }
+      ]
+    },
+    "mtp_compute_buffer_156_39_mib": {
+      "logged_mib": 156.39,
+      "exact_simultaneous_live_peak_mib": 117.57,
+      "tallocr_simulated_mib": 158.01,
+      "peak_occurs_at": "At ub=256: build_qsa_sel -> indexer_sel (live 117.57 MiB; sel 64 MiB allocates above score 32.06 MiB after pool_mask 16.03 + pooled 16.03 free, yielding ~156.39 MiB). Below ub<=128: peak shifts to build_qsa_sel re-pooling (kpool_rows 64 + pooled_new 16 = 80.00 MiB n_ubatch-invariant floor!).",
+      "top_tensors_descending": [
+        {
+          "rank": 1,
+          "name": "indexer_sel (ggml_top_k_mask)",
+          "source": "qwen4exp.cpp:902",
+          "dtype": "F16",
+          "shape": [131072, 256],
+          "bytes": 67108864,
+          "mib": 64.0,
+          "formula": "2 * n_ctx * n_ubatch",
+          "scales_with": ["n_ctx", "n_ubatch"]
+        },
+        {
+          "rank": 2,
+          "name": "kpool_rows (gather_key_gate, init_full n_new=32768)",
+          "source": "qwen4exp.cpp:853; llama-memory-hybrid-idx.cpp:498-503",
+          "dtype": "F32",
+          "shape": [128, 4, 32768],
+          "bytes": 67108864,
+          "mib": 64.0,
+          "formula": "4 * 128 * n_ctx",
+          "scales_with": ["n_ctx only (n_ubatch-invariant)"],
+          "notes": "CRITICAL FLOOR: paired with pooled_new (16.00 MiB) = 80.00 MiB fixed floor even if MTP n_ubatch=1"
+        },
+        {
+          "rank": 3,
+          "name": "indexer_score (ggml_lightning_indexer)",
+          "source": "qwen4exp.cpp:886",
+          "dtype": "F32",
+          "shape": [32832, 256],
+          "bytes": 33619968,
+          "mib": 32.0625,
+          "formula": "4 * kpool_pad(n_ctx / 4) * n_ubatch",
+          "scales_with": ["n_ctx", "n_ubatch"]
+        },
+        {
+          "rank": 4,
+          "name": "inp_kpool->pool_mask (Vulkan0 copy) & pooled (indexer_k)",
+          "source": "qwen4exp.cpp:792,873",
+          "dtype": "pool_mask: F16 [32832, 256]; pooled: F32 [128, 1, 32832]",
+          "bytes": 16809984,
+          "mib": 16.03125,
+          "formula": "pool_mask: 2 * kpool_pad(n_ctx/4) * n_ubatch; pooled: 4 * 128 * kpool_pad(n_ctx/4)",
+          "scales_with": ["pool_mask: n_ctx, n_ubatch", "pooled: n_ctx only"]
+        },
+        {
+          "rank": 5,
+          "name": "pooled_new / eh_in / ffn_moe_down (3-way tie at 16.00 MiB)",
+          "source": "qwen4exp.cpp:651,860; llama-graph.cpp:2757",
+          "dtype": "F32",
+          "shape": "pooled_new: [128, 32768]; eh_in: [4096, 4, 256]; moe_down: [2048, 8, 256]",
+          "bytes": 16777216,
+          "mib": 16.0,
+          "formula": "pooled_new: 4 * 128 * (n_ctx/4); eh_in: 4 * 2 * 8192 * n_ubatch; moe_down: 4 * 2048 * 8 * n_ubatch",
+          "scales_with": ["pooled_new: n_ctx only", "eh_in & moe_down: n_ubatch"]
+        }
+      ],
+      "secondary_notable_tensors": [
+        { "name": "res_hc / Qcur_full / inp_h copy", "bytes": 8388608, "mib": 8.0, "scales_with": ["n_ubatch"] },
+        { "name": "result_output (logits, n_outputs_max=1)", "bytes": 993280, "mib": 0.947, "scales_with": ["n_vocab", "n_outputs_max"] }
+      ]
+    },
+    "h_nextn_device_buffer_64_03_mib": {
+      "logged_mib": 64.03,
+      "exact_bytes": 67141632,
+      "exact_mib": 64.03125,
+      "source": "llama-context.cpp:1595; speculative.cpp:2045,2140",
+      "tensor_spec": {
+        "name": "h_nextn_dev",
+        "dtype": "F32",
+        "shape": [8192, 2049],
+        "formula": "4 * n_embd_out * (n_batch + n_seq_max) = 4 * (dsv4_hc_mult * n_embd) * (n_batch + n_seq_max)",
+        "scales_with": ["n_batch", "n_seq_max", "n_embd_out"]
+      },
+      "notes": "Rows 0..n_batch-1 hold target batch hidden states; row n_batch + seq_id holds pending_h[seq_id]. On Qwen4 (dsv4_hc_mult=4), width is 8192 (4x Qwen3/3.5 width)."
+    }
+  },
+  "step3_reduction_estimates_and_compatibility": {
+    "preserved_invariants": [
+      "n_ctx = 131072 (128K capacity)",
+      "Q8_0 dual KV (main + MTP, attn + indexer)",
+      "MTP = 1 (draft-mtp)",
+      "Flash Attention ON, original Top-K=8, GGUF format, no quantization/driver/thread changes",
+      "General Qwen3 / Qwen3.5 / Qwen4 GGUF compatibility (all causal text & causal Qwen3-VL vision projector)"
+    ],
+    "options": [
+      {
+        "id": "A1",
+        "knob": "Main n_ubatch: 1024 -> 512 (-ub 512)",
+        "baseline_mib": 647.66,
+        "exact_live_peak_before_mib": 533.53,
+        "exact_live_peak_after_mib": 267.83,
+        "exact_live_delta_mib": 265.7,
+        "estimated_after_mib_range": [301.0, 327.0],
+        "estimated_saved_mib_range": [321.0, 347.0],
+        "formula_basis": "Halves sel (256->128), score (128.25->64.125), ple_im2col (128->64), pool_mask (64.125->32.06), moe_down pair (128->64), qkvz (48->24), res_hc/Qcur_full (32->16); ALSO breaks the 256 MiB single-chunk ceiling on sel under GGML_VK_FORCE_MAX_ALLOCATION_SIZE=268435456. Bonus: Vulkan_Host main compute drops ~202 -> ~102 MiB.",
+        "side_effects_and_boundaries": {
+          "decode_tg": "Zero impact (tg processes 1-2 tokens/step).",
+          "prefill_throughput": "Prompts <= 512 tokens unaffected; prompts > 512 split into 2x ubatches (e.g. 2025 tokens: 2 -> 4 ubatches). 512 remains in the compute-bound A770 XMX GEMM regime, so throughput impact is minor.",
+          "moe_cache_static_max_batch": "100% compatible (512 <= LLAMA_MOE_CACHE_STATIC_MAX_BATCH=1024).",
+          "multimodal_qwen_compatibility": "Safe for Qwen3 / Qwen3.5 / Qwen4: projector qwen3vl_merger has mtmd_decode_use_non_causal()==false (mtmd.cpp:4790-4810) and causal_attn==1, so image tokens (2116-4096) split across ubatches without capping resolution (server-context.cpp:1413).",
+          "general_gguf_caveat": "Non-causal vision models (Gemma3/Gemma4 large/DeepSeek4V) or span-pooling embedding models would cap image_max_tokens/spans at n_ubatch (server-context.cpp:1413; llama-context.cpp:2251-2260); Qwen3/3.5/4 are unaffected."
+        }
+      },
+      {
+        "id": "A2",
+        "knob": "Main n_ubatch: 1024 -> 256 (-ub 256)",
+        "baseline_mib": 647.66,
+        "exact_live_peak_before_mib": 533.53,
+        "exact_live_peak_after_mib": 134.98,
+        "exact_live_delta_mib": 398.55,
+        "estimated_after_mib_range": [158.0, 180.0],
+        "estimated_saved_mib_range": [468.0, 489.0],
+        "formula_basis": "Quarters sel (256->64), score (128.25->32.06), ple_im2col (128->32), pool_mask (64.125->16.03), moe_down pair (128->32). Entire compute buffer fits in ONE 256 MiB chunk. Anchored directly to measured MTP ub=256 (156.39 MiB) + persistent pool_mask/meta (+17.41 MiB = 173.80 MiB; tallocr sim 158.38 MiB). Bonus: Vulkan_Host main compute drops ~202 -> ~52 MiB.",
+        "side_effects_and_boundaries": {
+          "decode_tg": "Zero impact.",
+          "prefill_throughput": "Prompts > 1024 split into 4x ubatches (2025 tokens: 2 -> 8 ubatches; 128K: 128 -> 512 ubatches). Repeats 30 CPU host-MoE splits + 10 QSA passes 4x as often, causing noticeable prefill latency penalty on long prompts.",
+          "kpool_floor_proximity": "At ub=256, qsa_sel_live (134.98 MiB) approaches the n_ubatch-invariant repool floor (107.66 MiB); shrinking Main ub below 256 yields rapidly diminishing returns.",
+          "multimodal_qwen_compatibility": "Still safe for Qwen3 / Qwen3.5 / Qwen4 causal vision (no resolution cap)."
+        }
+      },
+      {
+        "id": "B1",
+        "knob": "MTP draft n_ubatch: 256 -> 64 (--spec-draft-n-ubatch 64)",
+        "baseline_mib": 156.39,
+        "exact_live_peak_before_mib": 117.57,
+        "exact_live_peak_after_mib": 87.95,
+        "exact_live_delta_mib": 29.62,
+        "tallocr_simulated_after_mib": 92.89,
+        "estimated_after_mib_range": [91.0, 95.0],
+        "estimated_saved_mib_range": [61.0, 65.0],
+        "formula_basis": "Shrinks MTP sel (64->16), score (32.06->8.02), pool_mask (16.03->4.01), eliminating sel+score peak. HOWEVER, llama-memory-hybrid-idx.cpp:498-503 (init_full n_new=32768) enforces an 80.00 MiB n_ubatch-invariant floor (kpool_rows 64.00 + pooled_new 16.00, total repool live 87.95 MiB). Naive linear scaling (156.39/4=39 MiB) is FALSE on Qwen4 QSA. Note: on Qwen3.5 MTP (no QSA kpool), scaling IS nearly linear.",
+        "side_effects_and_boundaries": {
+          "decode_and_drafting": "Zero impact (draft step processes 1 token; verify catch-up processes 1-2 tokens).",
+          "prefill_catchup": "common_speculative_impl_draft_mtp::process() (speculative.cpp:2187) splits prompt catch-up into 4x more ubatches (2025 tokens: 8 -> 32 passes), but MTP is only 1 GPU-resident layer out of 41, so wall-clock impact is very small.",
+          "n_batch_coupling": "No --spec-draft-n-batch flag exists (common/arg.cpp:4240; speculative.cpp:3161); ctx_dft inherits global n_batch, and shrinking n_batch does NOT shrink MTP compute buffer (which uses n_ubatch in sched_reserve)."
+        }
+      },
+      {
+        "id": "B2",
+        "knob": "MTP draft n_ubatch: 256 -> 32 (--spec-draft-n-ubatch 32)",
+        "baseline_mib": 156.39,
+        "exact_live_peak_before_mib": 117.57,
+        "exact_live_peak_after_mib": 84.66,
+        "exact_live_delta_mib": 32.91,
+        "tallocr_simulated_after_mib": 87.38,
+        "estimated_after_mib_range": [86.0, 89.0],
+        "estimated_saved_mib_range": [67.0, 71.0],
+        "formula_basis": "Hard-limited by the same 80.00 MiB init_full kpool_rows + pooled_new floor; going from 64 -> 32 saves only ~5.5 MiB additional VRAM.",
+        "side_effects_and_boundaries": {
+          "decode_and_drafting": "Zero impact.",
+          "prefill_catchup": "2x more MTP catch-up chunks than ub=64 (2025 tokens: 64 passes; 128K: 4096 passes), poor cost-benefit vs B1 for only ~5.5 MiB extra gain."
+        }
+      },
+      {
+        "id": "C1_C2_C3",
+        "knob": "h_nextn_dev scaling via global -b (n_batch): 2048 -> 1024 / 512 / 256",
+        "baseline_mib": 64.03125,
+        "formula": "4 * 8192 * (n_batch + n_seq_max) bytes (llama-context.cpp:1595)",
+        "exact_table": [
+          { "n_batch": 2048, "h_nextn_mib": 64.03, "exact_saved_mib": 0.0, "requires_main_ubatch_le": 2048 },
+          { "n_batch": 1024, "h_nextn_mib": 32.03, "exact_saved_mib": 32.0, "requires_main_ubatch_le": 1024 },
+          { "n_batch": 512,  "h_nextn_mib": 16.03, "exact_saved_mib": 48.0, "requires_main_ubatch_le": 512  },
+          { "n_batch": 256,  "h_nextn_mib": 8.03,  "exact_saved_mib": 56.0, "requires_main_ubatch_le": 256  }
+        ],
+        "feasibility_and_boundaries": {
+          "correctness": "Fully safe with zero source changes. llama-context.cpp:321 clamps n_ubatch <= n_batch; speculative.cpp:3161 passes the same n_batch to ctx_dft; speculative.cpp:2140 asserts n_tokens <= n_batch_tgt, which llama-server enforces by submitting decode batches of at most n_batch tokens.",
+          "prefill_chunking_effect": "Prompts longer than n_batch execute more outer server->MTP catch-up cycles (2025 tokens: 1 cycle at b=2048 -> 2 at b=1024 -> 4 at b=512). Setting b=512 alongside main ub=512 (C2+A1) gives 1:1 batch:ubatch alignment with minimal overhead.",
+          "qwen3_35_4_compatibility": "100% standard llama.cpp -b parameter; compatible with all Qwen3 / Qwen3.5 / Qwen4 GGUFs (on Qwen3.5 MTP, h_nextn is 4x smaller because dsv4_hc_mult is absent)."
+        }
+      }
+    ]
+  },
+  "step4_guard_desktop_and_expert_budget": {
+    "parameters": {
+      "measured_dedicated_peak_gib": 14.1682,
+      "measured_dedicated_peak_mib": 14508.24,
+      "vram_guard_gib": 15.81,
+      "vram_guard_mib": 16189.44,
+      "desktop_resident_range_gib": [1.8, 2.0],
+      "desktop_resident_range_mib": [1843.2, 2048.0],
+      "a0_rank_avg_mib_per_expert_ref": 1.83,
+      "a0_rank_empirical_check": {
+        "uploaded_mib_per_expert": 1.8163,
+        "allocated_mib_per_expert": 1.8430,
+        "experts_cached": 2044
+      }
+    },
+    "budget1_minimum_free_to_clear_guard": {
+      "at_1_8_gib_desktop_0_margin": {
+        "combined_gib": 15.9682,
+        "over_guard_gib": 0.1582,
+        "min_free_mib": 162.0
+      },
+      "at_2_0_gib_desktop_0_margin": {
+        "combined_gib": 16.1682,
+        "over_guard_gib": 0.3582,
+        "min_free_mib": 366.8
+      },
+      "recommended_safe_target_2_0_gib_plus_128_mib_margin": {
+        "target_free_mib": 494.8,
+        "notes": "Absorbs 2.0 GiB desktop + 128 MiB browser/DWM/Vulkan transient spikes without tripping 15.81 GiB guard"
+      },
+      "conservative_target_2_0_gib_plus_256_mib_margin": {
+        "target_free_mib": 622.8
+      }
+    },
+    "budget2_combination_scenarios_and_extra_experts": [
+      {
+        "scenario": "A1 only: -ub 512 (keep -b 2048, --spec-draft-n-ubatch 256)",
+        "estimated_saved_mib": [321.0, 347.0],
+        "clears_1_8_gib_desktop": true,
+        "clears_2_0_gib_desktop": false,
+        "surplus_after_2_0_gib_0_margin_mib": [-45.8, -19.8],
+        "surplus_after_2_0_gib_plus_128_margin_mib": [-173.8, -147.8],
+        "extra_gpu_experts_at_1_83_mib_after_2_0_gib_0_margin": [0, 0],
+        "extra_gpu_experts_at_1_83_mib_after_2_0_gib_plus_128_margin": [0, 0]
+      },
+      {
+        "scenario": "A1 + B1 + C1: -ub 512 --spec-draft-n-ubatch 64 -b 1024",
+        "estimated_saved_mib": [414.0, 444.0],
+        "clears_1_8_gib_desktop": true,
+        "clears_2_0_gib_desktop": true,
+        "surplus_after_2_0_gib_0_margin_mib": [47.2, 77.2],
+        "surplus_after_2_0_gib_plus_128_margin_mib": [-80.8, -50.8],
+        "extra_gpu_experts_at_1_83_mib_after_2_0_gib_0_margin": [25, 42],
+        "extra_gpu_experts_at_1_83_mib_after_2_0_gib_plus_128_margin": [0, 0]
+      },
+      {
+        "scenario": "A1 + B1 + C2 (Recommended balanced): -ub 512 --spec-draft-n-ubatch 64 -b 512",
+        "estimated_saved_mib": [430.0, 460.0],
+        "clears_1_8_gib_desktop": true,
+        "clears_2_0_gib_desktop": true,
+        "surplus_after_2_0_gib_0_margin_mib": [63.2, 93.2],
+        "surplus_after_2_0_gib_plus_128_margin_mib": [-64.8, -34.8],
+        "extra_gpu_experts_at_1_83_mib_after_2_0_gib_0_margin": [34, 50],
+        "extra_gpu_experts_at_1_83_mib_after_2_0_gib_plus_128_margin": [0, 0],
+        "notes": "Clears 2.0 GiB desktop with 63-93 MiB built-in buffer while preserving strong prefill speed; if kept as safety margin, add 0 experts; under 1.8 GiB desktop + 128 MiB margin (290 MiB needed), yields 140-170 MiB (~76-92 experts)."
+      },
+      {
+        "scenario": "A2 + B1 + C2 (High headroom / extra experts): -ub 256 --spec-draft-n-ubatch 64 -b 512",
+        "estimated_saved_mib": [577.0, 602.0],
+        "clears_1_8_gib_desktop": true,
+        "clears_2_0_gib_desktop": true,
+        "surplus_after_2_0_gib_0_margin_mib": [210.2, 235.2],
+        "surplus_after_2_0_gib_plus_128_margin_mib": [82.2, 107.2],
+        "extra_gpu_experts_at_1_83_mib_after_2_0_gib_0_margin": [114, 128],
+        "extra_gpu_experts_at_1_83_mib_after_2_0_gib_plus_128_margin": [44, 58],
+        "notes": "Best option if goal is BOTH >=128 MiB safety margin above 2.0 GiB desktop AND adding ~44-58 extra GPU experts, trading off slower long-prompt prefill."
+      },
+      {
+        "scenario": "A2 + B2 + C3 (Max lean): -ub 256 --spec-draft-n-ubatch 32 -b 256",
+        "estimated_saved_mib": [591.0, 616.0],
+        "clears_1_8_gib_desktop": true,
+        "clears_2_0_gib_desktop": true,
+        "surplus_after_2_0_gib_0_margin_mib": [224.2, 249.2],
+        "surplus_after_2_0_gib_plus_128_margin_mib": [96.2, 121.2],
+        "extra_gpu_experts_at_1_83_mib_after_2_0_gib_0_margin": [122, 136],
+        "extra_gpu_experts_at_1_83_mib_after_2_0_gib_plus_128_margin": [52, 66]
+      }
+    ],
+    "priority_recommendation": {
+      "first_priority": "A1 (-ub 512) first (biggest single win ~321-347 MiB, breaks 256 MiB sel chunk ceiling, minimal prefill hit), paired immediately with B1 (--spec-draft-n-ubatch 64, ~61-65 MiB, near-zero runtime cost) + C2 (-b 512, exact 48.00 MiB) -> total ~430-460 MiB freed with no source edits.",
+      "second_step_if_more_experts_needed": "Test A2 (-ub 256) with B1+C2 (~577-602 MiB freed) to unlock ~44-58 extra GPU experts beyond 2.0 GiB desktop + 128 MiB margin, verifying acceptable long-prompt prefill speed.",
+      "future_source_opt_note": "Out of scope for CLI-only changes, but llama-memory-hybrid-idx.cpp:498-503 sets init_full n_new=32768, forcing an 80 MiB (kpool_rows+pooled_new) floor in both Main and MTP; bounding init_full n_new to realistic max re-pool per ubatch (without breaking stale rebuilds) would unlock another ~50-65 MiB in MTP if ever audited in code."
+    }
+  }
+}

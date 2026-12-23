@@ -1,0 +1,34 @@
+#include <windows.h>
+
+1 24 "app.manifest"
+101 ICON "app.ico"
+#ifdef EMBED_BUNDLE
+201 RCDATA "..\\build\\payload.pak"
+#endif
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 3,0,0,0
+ PRODUCTVERSION 3,0,0,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080404b0"
+        BEGIN
+            VALUE "FileDescription", "LocalLLM All-in-One Standalone (Round 8 FINAL + Apple Direct2D UI)"
+            VALUE "FileVersion", "3.0.0.0"
+            VALUE "InternalName", "LocalLLM-Launcher"
+            VALUE "OriginalFilename", "LocalLLM-Launcher.exe"
+            VALUE "ProductName", "LocalLLM All-in-One (Round 8 FINAL)"
+            VALUE "ProductVersion", "3.0.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x804, 1200
+    END
+END

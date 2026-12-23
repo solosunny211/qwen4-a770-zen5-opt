@@ -1,0 +1,203 @@
+{
+  "mode": "round5_plus_lean_vram",
+  "flags": {
+    "-b": 512,
+    "-ub": 512,
+    "--spec-draft-n-ubatch": 128
+  },
+  "verify": {
+    "status": "ok",
+    "logits": {
+      "rows": 123,
+      "compared_bytes": 122173440,
+      "rows_by_phase": {
+        "MAIN": 80,
+        "MTP": 43
+      },
+      "zero_differences": true,
+      "metrics": {
+        "max_abs_error": 0.0,
+        "max_rel_error": 0.0,
+        "max_ulp": 0,
+        "total_diff_elements": 0,
+        "first_divergence": null,
+        "top1_changed_rows": 0,
+        "top10_changed_rows": 0
+      },
+      "statuses": {
+        "none": 3,
+        "rejected": 18,
+        "accepted": 68,
+        "bonus": 34
+      }
+    },
+    "prerecord": {
+      "decode_graphs": 44,
+      "total_async": 1188,
+      "total_handled": 1188,
+      "total_limit": 0,
+      "total_fallback": 0,
+      "total_early": 0,
+      "median_drain_us": 10.5,
+      "median_write_us": 147.5,
+      "median_record_us": 3043.0,
+      "median_inputs_us": 14212.5,
+      "median_cpu_us": 13658.0,
+      "median_wait_us": 1035.0
+    },
+    "clock": {
+      "jobs": 1188,
+      "cbs": 2376,
+      "queries_read": 4752,
+      "median_hot_r_qsa_us": 36.5,
+      "median_hot_r_ssm_us": 29.6,
+      "mean_gap_us": 504.02,
+      "median_gap_us": 133.44,
+      "median_host_fence_us": 0.5,
+      "median_write_us": 5.4
+    },
+    "vram_allocs": {
+      "compute_bufs_mib": [
+        353.27,
+        104.21,
+        104.21,
+        353.27
+      ],
+      "h_nextn_mib": [
+        16.03
+      ],
+      "host_compute_mib": [
+        102.0,
+        14.9,
+        14.9,
+        102.01
+      ]
+    }
+  },
+  "bench": {
+    "baseline_a0_2044": {
+      "peak": 14.1682,
+      "shared": 0.3624,
+      "ram_min": 9.032,
+      "commit_min": 7.073,
+      "legacy": 44.7571500639931,
+      "decode": 44.52403990740981,
+      "request": 37.59449839760793,
+      "prefill_ms": 6190.609,
+      "decode_ms": 34318.539000000004,
+      "ms_window": 42.16036732186733,
+      "accepted": 710,
+      "windows": 814
+    },
+    "round5_lean_a0_2044": {
+      "peak": 13.7887,
+      "shared": 0.2186,
+      "ram_min": 9.475,
+      "commit_min": 6.844,
+      "legacy": 45.3945687940061,
+      "decode": 45.15813874820398,
+      "request": 37.79988338145353,
+      "prefill_ms": 6455.482,
+      "decode_ms": 33836.647,
+      "ms_window": 41.5683624078624,
+      "accepted": 710,
+      "windows": 814
+    },
+    "legacy_delta_tok_s": 0.637,
+    "decode_delta_tok_s": 0.634,
+    "request_delta_tok_s": 0.205,
+    "ms_window_delta": -0.592,
+    "peak_delta_MiB": -388.61,
+    "shared_delta_MiB": -147.25,
+    "same_text_count": 8,
+    "wins": {
+      "saved_decode_ms": 8,
+      "saved_request_ms": 5,
+      "window_unit_ms": 8
+    },
+    "decode_saved_ms": 481.892,
+    "per_question": [
+      {
+        "key": "q1",
+        "saved_decode_ms": 75.66,
+        "saved_request_ms": -110.598,
+        "window_count_ms": 0.0,
+        "window_unit_ms": 75.66,
+        "same_text": true
+      },
+      {
+        "key": "q2",
+        "saved_decode_ms": 124.435,
+        "saved_request_ms": 151.649,
+        "window_count_ms": 0.0,
+        "window_unit_ms": 124.435,
+        "same_text": true
+      },
+      {
+        "key": "q3",
+        "saved_decode_ms": 48.895,
+        "saved_request_ms": 54.984,
+        "window_count_ms": 0.0,
+        "window_unit_ms": 48.895,
+        "same_text": true
+      },
+      {
+        "key": "q4",
+        "saved_decode_ms": 19.006,
+        "saved_request_ms": -39.575,
+        "window_count_ms": 0.0,
+        "window_unit_ms": 19.006,
+        "same_text": true
+      },
+      {
+        "key": "q5",
+        "saved_decode_ms": 55.07,
+        "saved_request_ms": -12.062,
+        "window_count_ms": 0.0,
+        "window_unit_ms": 55.07,
+        "same_text": true
+      },
+      {
+        "key": "q6",
+        "saved_decode_ms": 63.674,
+        "saved_request_ms": 83.444,
+        "window_count_ms": 0.0,
+        "window_unit_ms": 63.674,
+        "same_text": true
+      },
+      {
+        "key": "q7",
+        "saved_decode_ms": 52.534,
+        "saved_request_ms": 63.734,
+        "window_count_ms": 0.0,
+        "window_unit_ms": 52.534,
+        "same_text": true
+      },
+      {
+        "key": "q8",
+        "saved_decode_ms": 42.618,
+        "saved_request_ms": 30.42,
+        "window_count_ms": 0.0,
+        "window_unit_ms": 42.618,
+        "same_text": true
+      }
+    ],
+    "vram_allocs": {
+      "compute_bufs_mib": [
+        353.27,
+        104.21,
+        104.21,
+        353.27
+      ],
+      "h_nextn_mib": [
+        16.03
+      ],
+      "host_compute_mib": [
+        102.0,
+        14.9,
+        14.9,
+        102.01
+      ]
+    }
+  }
+}
